@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GAP Financial — website
 
-## Getting Started
+Marketing site (6 services, 7 industries, about, insights, contact, legal) plus a custom 1-hour
+consultation-booking system with an admin console. Built from the spec in
+[`docs/requirements/`](docs/requirements/README.md); the agent playbook is [`CLAUDE.md`](CLAUDE.md).
 
-First, run the development server:
+## Stack
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · MDX content · Prisma 7 + Postgres (Neon in prod) ·
+Better Auth magic link · Resend + React Email · Cloudflare Turnstile · Upstash rate limiting · Vitest · Playwright + playwright-bdd.
 
+## Run locally
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local        # DATABASE_URL/DIRECT_URL=postgresql://postgres@localhost:54329/gapfin
+pnpm db:init                      # first time only: local Postgres on :54329 (needs Homebrew postgresql@17)
+pnpm prisma migrate dev           # create schema
+pnpm db:seed                      # settings, Mon–Fri 9–12 & 13–17 PT, admins from ADMIN_EMAILS
+pnpm dev                          # http://localhost:3000
 ```
+Local database (`scripts/db.sh`): data lives in `~/.local/share/gap-financial/pgdata`, outside the project.
+It listens on localhost only with no password; it's for development, never production.
+After a reboot run `pnpm db:start`. Also: `pnpm db:stop`, `db:status`, `db:psql`, `db:backup` (saves to `~/.local/share/gap-financial/backups/`).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Local fallbacks (no third-party accounts needed):
+- **Email:** with `RESEND_API_KEY` empty, every email (incl. password setup/reset links) is written to `.outbox/*.json`.
+- **Admin sign-in:** email + password at `/admin/sign-in`. Give an owner a first password with
+  `pnpm admin:set-password owner@example.com` (prints a generated passphrase once). New team members are added on
+  the Team page and get an email to set their own password; "Forgot your password?" sends a 1-hour reset link.
+- **Turnstile:** with `TURNSTILE_SECRET_KEY` empty, verification is skipped outside production (fails closed in production).
+- **Rate limiting:** without Upstash vars, an in-memory limiter is used (single instance only).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Test
+```bash
+pnpm lint && pnpm typecheck
+pnpm test        # Vitest: slot engine (100% coverage), validators, ICS, content, DB unique constraint
+pnpm test:e2e    # bddgen + Playwright: tests/*.feature (acceptance) + axe WCAG 2.2 AA scan of all public routes
+```
+E2E starts its own dev server on :3100 against `E2E_DATABASE_URL` (default `postgresql://postgres@localhost:54329/gapfin_test`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Key design points
+- **One booking per slot** is enforced by the UNIQUE `Booking.activeSlotKey` (P2002 → 409 `SLOT_TAKEN`), proven by a 5-way concurrent e2e test.
+- `lib/booking/slots.ts` is a pure slot engine (injected clock), tested across DST and US time zones.
+- Manage-booking tokens are HMAC-SHA256(secret, bookingId), stored only as SHA-256 hashes; this lets reminder emails re-derive the link.
+- Marketing pages are static (SSG); copy lives in `content/` (MDX + TS) and is validated by Zod at build time.
+- Next 16 renamed `middleware.ts` → `proxy.ts`; the admin gate lives there, and every admin page/handler re-checks the session.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy (Vercel)
+Set all variables from `.env.example`, run `prisma migrate deploy`, then `pnpm db:seed`. `vercel.json` schedules
+`/api/cron/reminders` hourly (Pro plan). On Hobby, change it to daily and set `REMINDER_WINDOW_HOURS=36` (risk R-12).

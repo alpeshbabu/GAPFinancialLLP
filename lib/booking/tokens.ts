@@ -1,0 +1,30 @@
+import { createHash, createHmac, randomBytes } from "node:crypto";
+
+function secret(): string {
+  const s = process.env.MANAGE_TOKEN_SECRET ?? process.env.BETTER_AUTH_SECRET;
+  if (!s) throw new Error("MANAGE_TOKEN_SECRET or BETTER_AUTH_SECRET must be set");
+  return s;
+}
+
+/** Random, URL-safe booking id (used before insert so the token can be derived). */
+export function generateBookingId(): string {
+  return `bk_${randomBytes(12).toString("base64url")}`;
+}
+
+/**
+ * Manage token: HMAC-SHA256(secret, bookingId) → 32 bytes, base64url (43 chars).
+ * Unguessable without the server secret, re-derivable for reminder emails,
+ * and only its SHA-256 hash is stored (NFR-5).
+ */
+export function manageTokenFor(bookingId: string): string {
+  return createHmac("sha256", secret()).update(`manage:${bookingId}`).digest("base64url");
+}
+
+/** SHA-256 hex of the token — the only form stored in the DB. */
+export function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function hashIp(ip: string): string {
+  return createHash("sha256").update(`ip:${ip}`).digest("hex").slice(0, 32);
+}

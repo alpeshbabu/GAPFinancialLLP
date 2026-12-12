@@ -1,0 +1,352 @@
+// GAP Financial website — database schema (Prisma, PostgreSQL on Neon)
+// Source of truth for data. See 03-technical-architecture.md §2.
+
+// Prisma ORM 7: connection URLs live in prisma.config.ts (migrations use DIRECT_URL);
+// the runtime client is created with @prisma/adapter-neon using DATABASE_URL (see lib/db.ts).
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Enums ─────────────
+
+/// ADMIN = firm owner (full access). STAFF = limited: no team, site settings or availability;
+/// sees only the client records assigned to them.
+enum Role {
+  ADMIN
+  STAFF
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum CancelledBy {
+  CLIENT
+  ADMIN
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum InquiryStatus {
+  NEW
+  RESPONDED
+  ARCHIVED
+}
+
+enum ServiceSlug {
+  BOOKKEEPING_MONTHLY_CLOSE
+  PAYROLL
+  FINANCIAL_STATEMENTS
+  FRACTIONAL_CFO
+  TAX_PLANNING_PREPARATION
+  NEW_ENTITY_SETUP
+  OTHER
+}
+
+enum RevenueBand {
+  UNDER_500K
+  FROM_500K_TO_2M
+  FROM_2M_TO_10M
+  FROM_10M_TO_50M
+  OVER_50M
+}
+
+enum EntityType {
+  SOLE_PROP
+  LLC
+  S_CORP
+  C_CORP
+  PARTNERSHIP
+  NONPROFIT
+  NOT_FORMED
+  INDIVIDUAL
+}
+
+// ───────────── Booking domain (FR-7, FR-8, FR-9, FR-10) ─────────────
+
+/// Singleton row (id = 1) holding booking rules. FR-9
+model BookingSettings {
+  id                Int      @id @default(1)
+  timezone          String   @default("America/Los_Angeles")
+  slotMinutes       Int      @default(60)
+  minNoticeHours    Int      @default(24)
+  horizonDays       Int      @default(30)
+  maxActivePerEmail Int      @default(2)
+  cancelCutoffHours Int      @default(12)
+  meetingUrl        String?
+  updatedAt         DateTime @updatedAt
+}
+
+/// Weekly availability window in the firm time zone. FR-7, FR-9
+model AvailabilityRule {
+  id          String   @id @default(cuid())
+  weekday     Int // 0 = Sunday … 6 = Saturday
+  startMinute Int // minutes from midnight, e.g. 540 = 09:00
+  endMinute   Int // exclusive, > startMinute
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([weekday, active])
+}
+
+/// Range during which no slots are offered. FR-9
+model BlackoutPeriod {
+  id          String   @id @default(cuid())
+  startsAt    DateTime @db.Timestamptz(3)
+  endsAt      DateTime @db.Timestamptz(3)
+  label       String?
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([startsAt, endsAt])
+}
+
+/// A consultation booking. activeSlotKey is UNIQUE and set only while
+/// status = CONFIRMED, guaranteeing one active booking per slot (NFR-3).
+model Booking {
+  id            String        @id @default(cuid())
+  slotStart     DateTime      @db.Timestamptz(3)
+  slotEnd       DateTime      @db.Timestamptz(3)
+  activeSlotKey String?       @unique
+  status        BookingStatus @default(CONFIRMED)
+
+  name            String
+  email           String // stored lower-cased
+  phone           String?
+  company         String?
+  serviceInterest ServiceSlug
+  revenueBand     RevenueBand?
+  entityType      EntityType?
+  message         String?      @db.VarChar(1000)
+  clientTimezone  String
+
+  manageTokenHash String      @unique
+  emailStatus     EmailStatus @default(PENDING)
+  reminderSentAt  DateTime?   @db.Timestamptz(3)
+
+  cancelledAt  DateTime?    @db.Timestamptz(3)
+  cancelledBy  CancelledBy?
+  cancelReason String?
+
+  rescheduledFromId String?
+  rescheduledFrom   Booking?  @relation("Reschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo     Booking[] @relation("Reschedule")
+
+  googleEventId String? // Phase 2, FR-12
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slotStart])
+  @@index([email, status])
+  @@index([status, slotStart])
+}
+
+// ───────────── Leads (FR-6) ─────────────
+
+model Inquiry {
+  id              String        @id @default(cuid())
+  name            String
+  email           String
+  phone           String?
+  company         String?
+  serviceInterest ServiceSlug
+  message         String        @db.VarChar(2000)
+  status          InquiryStatus @default(NEW)
+  ipHash          String?
+  userAgent       String?
+  emailStatus     EmailStatus   @default(PENDING)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// ───────────── Admin portal: clients, site content (admin-portal.feature) ─────────────
+// Client documents and client-facing messaging live in the firm's external CPA portal
+// service. These records hold contact details, status and an internal activity log only:
+// never SSNs, tax IDs, account numbers or documents (CLAUDE.md §3.5).
+
+enum ClientStatus {
+  PROSPECT
+  ACTIVE
+  INACTIVE
+}
+
+enum ActivityType {
+  NOTE
+  CALL
+  EMAIL
+  MEETING
+}
+
+model Client {
+  id           String           @id @default(cuid())
+  name         String
+  email        String           @unique // stored lower-cased; links bookings + inquiries by email
+  phone        String?
+  company      String?
+  entityType   EntityType?
+  services     ServiceSlug[]
+  status       ClientStatus     @default(PROSPECT)
+  portalUrl    String? // this client's page in the external portal service
+  assignedToId String?
+  assignedTo   User?            @relation("ClientAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  activities   ClientActivity[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([status])
+  @@index([assignedToId])
+}
+
+model ClientActivity {
+  id         String       @id @default(cuid())
+  clientId   String
+  client     Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  type       ActivityType
+  body       String       @db.VarChar(4000)
+  occurredAt DateTime     @default(now()) @db.Timestamptz(3)
+  authorId   String?
+  author     User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime     @default(now())
+
+  @@index([clientId, occurredAt])
+  @@index([occurredAt])
+}
+
+enum InsightStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Insights written in the admin (MDX files in content/insights still work alongside these).
+model Insight {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  title           String
+  description     String        @db.VarChar(300)
+  category        String // one of INSIGHT_CATEGORIES (content/schemas.ts)
+  relatedServices String[] // service page slugs
+  body            String // Markdown
+  status          InsightStatus @default(DRAFT)
+  publishedAt     DateTime?     @db.Timestamptz(3)
+  authorId        String?
+  author          User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+/// Singleton row (id = 1): firm details shown on the public site. Null = use content/site.ts.
+model SiteSettings {
+  id                 Int      @id @default(1)
+  phone              String?
+  email              String?
+  hours              String?
+  announcement       String?  @db.VarChar(200)
+  announcementActive Boolean  @default(false)
+  clientPortalUrl    String?
+  updatedAt          DateTime @updatedAt
+}
+
+// ───────────── Admin auth (Better Auth email + password, Prisma adapter) (FR-9) ─────────────
+// Admin users are pre-seeded from ADMIN_EMAILS or added on the Team page; sign-up is disabled.
+// Password hashes live in Account (providerId = "credential"). Table shapes follow Better Auth's core schema.
+
+model User {
+  id                 String              @id @default(cuid())
+  name               String
+  email              String              @unique
+  emailVerified      Boolean             @default(false)
+  image              String?
+  role               Role                @default(ADMIN)
+  active             Boolean             @default(true)
+  sessions           Session[]
+  assignedClients    Client[]            @relation("ClientAssignee")
+  clientActivities   ClientActivity[]
+  insights           Insight[]
+  accounts           Account[]
+  blackouts          BlackoutPeriod[]
+  calendarConnection CalendarConnection?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verification")
+}
+
+// ───────────── Phase 2: Google Calendar (FR-12) ─────────────
+
+model CalendarConnection {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider      String    @default("google")
+  calendarId    String
+  accessToken   String // encrypted with TOKEN_ENCRYPTION_KEY
+  refreshToken  String // encrypted
+  expiresAt     DateTime
+  lastSyncAt    DateTime?
+  lastSyncError String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}

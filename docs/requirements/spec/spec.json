@@ -1,0 +1,979 @@
+{
+  "app": {
+    "name": "GAP Financial Website",
+    "slug": "gap-financial-website"
+  },
+  "generated": "2026-12-01",
+  "stack": {
+    "frontend": "Next.js 16 App Router + React 19 + TypeScript + Tailwind 4 + shadcn/ui",
+    "backend": "Next.js route handlers (Node runtime)",
+    "database": "PostgreSQL (Neon)",
+    "orm": "Prisma 7.10",
+    "auth": "Better Auth magic link (admin only)",
+    "email": "Resend + React Email",
+    "hosting": "Vercel",
+    "content": "MDX",
+    "testing": "Vitest + Playwright + playwright-bdd",
+    "source": {
+      "frontend": "user",
+      "styling": "user",
+      "hosting": "user",
+      "backend": "user",
+      "database": "default",
+      "orm": "default",
+      "auth": "default",
+      "email": "default",
+      "content": "default",
+      "testing": "default"
+    }
+  },
+  "personas": {
+    "P1": "Small-business owner",
+    "P2": "New founder",
+    "P3": "Mid/high-income individual",
+    "P4": "Firm admin"
+  },
+  "features": [
+    {
+      "id": "FR-1",
+      "name": "Site shell & home page",
+      "priority": "Must",
+      "phase": 1,
+      "personas": [
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    {
+      "id": "FR-2",
+      "name": "Services hub & 6 service pages",
+      "priority": "Must",
+      "phase": 1,
+      "personas": [
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    {
+      "id": "FR-3",
+      "name": "Industries hub & 7 industry pages",
+      "priority": "Must",
+      "phase": 1,
+      "personas": [
+        "P1"
+      ]
+    },
+    {
+      "id": "FR-4",
+      "name": "About & credentials",
+      "priority": "Must",
+      "phase": 1,
+      "personas": [
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    {
+      "id": "FR-5",
+      "name": "Insights (blog)",
+      "priority": "Should",
+      "phase": 1.1,
+      "personas": [
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    {
+      "id": "FR-6",
+      "name": "Contact / inquiry form",
+      "priority": "Must",
+      "phase": 1,
+      "personas": [
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    {
+      "id": "FR-7",
+      "name": "Consultation booking calendar",
+      "priority": "Must",
+      "phase": 1,
+      "personas": [
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    {
+      "id": "FR-8",
+      "name": "Booking notifications",
+      "priority": "Must",
+      "phase": 1,
+      "personas": [
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ]
+    },
+    {
+      "id": "FR-9",
+      "name": "Admin console",
+      "priority": "Must",
+      "phase": 1,
+      "personas": [
+        "P4"
+      ]
+    },
+    {
+      "id": "FR-10",
+      "name": "Client cancel / reschedule",
+      "priority": "Should",
+      "phase": 1.1,
+      "personas": [
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    {
+      "id": "FR-11",
+      "name": "Compliance, legal, SEO & analytics",
+      "priority": "Must",
+      "phase": 1,
+      "personas": [
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ]
+    },
+    {
+      "id": "FR-12",
+      "name": "Google Calendar sync",
+      "priority": "Could",
+      "phase": 2,
+      "personas": [
+        "P4"
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "id": "US-1.1",
+      "feature": "FR-1",
+      "role": "Visitor",
+      "acceptance_criteria": 2,
+      "feature_file": "tests/site-shell-home.feature"
+    },
+    {
+      "id": "US-1.2",
+      "feature": "FR-1",
+      "role": "Visitor",
+      "acceptance_criteria": 3,
+      "feature_file": "tests/site-shell-home.feature"
+    },
+    {
+      "id": "US-2.1",
+      "feature": "FR-2",
+      "role": "Visitor",
+      "acceptance_criteria": 1,
+      "feature_file": "tests/services.feature"
+    },
+    {
+      "id": "US-2.2",
+      "feature": "FR-2",
+      "role": "Visitor",
+      "acceptance_criteria": 3,
+      "feature_file": "tests/services.feature"
+    },
+    {
+      "id": "US-2.3",
+      "feature": "FR-2",
+      "role": "Visitor",
+      "acceptance_criteria": 1,
+      "feature_file": "tests/services.feature"
+    },
+    {
+      "id": "US-3.1",
+      "feature": "FR-3",
+      "role": "Visitor",
+      "acceptance_criteria": 2,
+      "feature_file": "tests/industries.feature"
+    },
+    {
+      "id": "US-4.1",
+      "feature": "FR-4",
+      "role": "Visitor",
+      "acceptance_criteria": 2,
+      "feature_file": "tests/about.feature"
+    },
+    {
+      "id": "US-5.1",
+      "feature": "FR-5",
+      "role": "Visitor",
+      "acceptance_criteria": 3,
+      "feature_file": "tests/insights.feature"
+    },
+    {
+      "id": "US-5.2",
+      "feature": "FR-5",
+      "role": "Visitor",
+      "acceptance_criteria": 1,
+      "feature_file": "tests/insights.feature"
+    },
+    {
+      "id": "US-6.1",
+      "feature": "FR-6",
+      "role": "Visitor",
+      "acceptance_criteria": 4,
+      "feature_file": "tests/contact-inquiry.feature"
+    },
+    {
+      "id": "US-7.1",
+      "feature": "FR-7",
+      "role": "Visitor",
+      "acceptance_criteria": 4,
+      "feature_file": "tests/consultation-booking.feature"
+    },
+    {
+      "id": "US-7.2",
+      "feature": "FR-7",
+      "role": "Visitor",
+      "acceptance_criteria": 1,
+      "feature_file": "tests/consultation-booking.feature"
+    },
+    {
+      "id": "US-7.3",
+      "feature": "FR-7",
+      "role": "Visitor",
+      "acceptance_criteria": 5,
+      "feature_file": "tests/consultation-booking.feature"
+    },
+    {
+      "id": "US-8.1",
+      "feature": "FR-8",
+      "role": "Visitor",
+      "acceptance_criteria": 2,
+      "feature_file": "tests/booking-notifications.feature"
+    },
+    {
+      "id": "US-8.2",
+      "feature": "FR-8",
+      "role": "Visitor",
+      "acceptance_criteria": 1,
+      "feature_file": "tests/booking-notifications.feature"
+    },
+    {
+      "id": "US-8.3",
+      "feature": "FR-8",
+      "role": "Visitor",
+      "acceptance_criteria": 2,
+      "feature_file": "tests/booking-notifications.feature"
+    },
+    {
+      "id": "US-9.1",
+      "feature": "FR-9",
+      "role": "Admin",
+      "acceptance_criteria": 3,
+      "feature_file": "tests/admin-console.feature"
+    },
+    {
+      "id": "US-9.2",
+      "feature": "FR-9",
+      "role": "Admin",
+      "acceptance_criteria": 3,
+      "feature_file": "tests/admin-console.feature"
+    },
+    {
+      "id": "US-9.3",
+      "feature": "FR-9",
+      "role": "Admin",
+      "acceptance_criteria": 4,
+      "feature_file": "tests/admin-console.feature"
+    },
+    {
+      "id": "US-9.4",
+      "feature": "FR-9",
+      "role": "Admin",
+      "acceptance_criteria": 1,
+      "feature_file": "tests/admin-console.feature"
+    },
+    {
+      "id": "US-10.1",
+      "feature": "FR-10",
+      "role": "Client",
+      "acceptance_criteria": 3,
+      "feature_file": "tests/client-manage-booking.feature"
+    },
+    {
+      "id": "US-10.2",
+      "feature": "FR-10",
+      "role": "Client",
+      "acceptance_criteria": 2,
+      "feature_file": "tests/client-manage-booking.feature"
+    },
+    {
+      "id": "US-11.1",
+      "feature": "FR-11",
+      "role": "Visitor",
+      "acceptance_criteria": 2,
+      "feature_file": "tests/compliance-seo.feature"
+    },
+    {
+      "id": "US-11.2",
+      "feature": "FR-11",
+      "role": "Visitor",
+      "acceptance_criteria": 2,
+      "feature_file": "tests/compliance-seo.feature"
+    },
+    {
+      "id": "US-12.1",
+      "feature": "FR-12",
+      "role": "Admin",
+      "acceptance_criteria": 3,
+      "feature_file": "tests/google-calendar-sync.feature"
+    }
+  ],
+  "entities": [
+    {
+      "name": "BookingSettings",
+      "features": [
+        "FR-7",
+        "FR-9",
+        "FR-10"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "int"
+        },
+        {
+          "name": "timezone",
+          "type": "string"
+        },
+        {
+          "name": "slotMinutes",
+          "type": "int"
+        },
+        {
+          "name": "minNoticeHours",
+          "type": "int"
+        },
+        {
+          "name": "horizonDays",
+          "type": "int"
+        },
+        {
+          "name": "maxActivePerEmail",
+          "type": "int"
+        },
+        {
+          "name": "cancelCutoffHours",
+          "type": "int"
+        },
+        {
+          "name": "meetingUrl",
+          "type": "string?"
+        }
+      ]
+    },
+    {
+      "name": "AvailabilityRule",
+      "features": [
+        "FR-7",
+        "FR-9"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "cuid"
+        },
+        {
+          "name": "weekday",
+          "type": "int"
+        },
+        {
+          "name": "startMinute",
+          "type": "int"
+        },
+        {
+          "name": "endMinute",
+          "type": "int"
+        },
+        {
+          "name": "active",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "BlackoutPeriod",
+      "features": [
+        "FR-7",
+        "FR-9"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "cuid"
+        },
+        {
+          "name": "startsAt",
+          "type": "datetime"
+        },
+        {
+          "name": "endsAt",
+          "type": "datetime"
+        },
+        {
+          "name": "label",
+          "type": "string?"
+        }
+      ]
+    },
+    {
+      "name": "Booking",
+      "features": [
+        "FR-7",
+        "FR-8",
+        "FR-9",
+        "FR-10",
+        "FR-12"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "cuid"
+        },
+        {
+          "name": "slotStart",
+          "type": "datetime"
+        },
+        {
+          "name": "slotEnd",
+          "type": "datetime"
+        },
+        {
+          "name": "activeSlotKey",
+          "type": "string? unique"
+        },
+        {
+          "name": "status",
+          "type": "BookingStatus"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "email",
+          "type": "string"
+        },
+        {
+          "name": "serviceInterest",
+          "type": "ServiceSlug"
+        },
+        {
+          "name": "clientTimezone",
+          "type": "string"
+        },
+        {
+          "name": "manageTokenHash",
+          "type": "string unique"
+        },
+        {
+          "name": "emailStatus",
+          "type": "EmailStatus"
+        },
+        {
+          "name": "reminderSentAt",
+          "type": "datetime?"
+        },
+        {
+          "name": "googleEventId",
+          "type": "string?"
+        }
+      ]
+    },
+    {
+      "name": "Inquiry",
+      "features": [
+        "FR-6",
+        "FR-9"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "cuid"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "email",
+          "type": "string"
+        },
+        {
+          "name": "serviceInterest",
+          "type": "ServiceSlug"
+        },
+        {
+          "name": "message",
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "type": "InquiryStatus"
+        }
+      ]
+    },
+    {
+      "name": "User",
+      "features": [
+        "FR-9"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "cuid"
+        },
+        {
+          "name": "email",
+          "type": "string unique"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "type": "Role"
+        }
+      ]
+    },
+    {
+      "name": "Session",
+      "features": [
+        "FR-9"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "cuid"
+        },
+        {
+          "name": "token",
+          "type": "string unique"
+        },
+        {
+          "name": "userId",
+          "type": "fk User"
+        },
+        {
+          "name": "expiresAt",
+          "type": "datetime"
+        }
+      ]
+    },
+    {
+      "name": "Account",
+      "features": [
+        "FR-9"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "cuid"
+        },
+        {
+          "name": "providerId",
+          "type": "string"
+        },
+        {
+          "name": "userId",
+          "type": "fk User"
+        }
+      ]
+    },
+    {
+      "name": "Verification",
+      "features": [
+        "FR-9"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "cuid"
+        },
+        {
+          "name": "identifier",
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "type": "string"
+        },
+        {
+          "name": "expiresAt",
+          "type": "datetime"
+        }
+      ]
+    },
+    {
+      "name": "CalendarConnection",
+      "features": [
+        "FR-12"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "cuid"
+        },
+        {
+          "name": "userId",
+          "type": "fk User unique"
+        },
+        {
+          "name": "calendarId",
+          "type": "string"
+        },
+        {
+          "name": "refreshToken",
+          "type": "string (encrypted)"
+        }
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "id": "SCR-1",
+      "name": "Home",
+      "features": [
+        "FR-1",
+        "FR-2",
+        "FR-3",
+        "FR-5"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-2",
+      "name": "Services hub",
+      "features": [
+        "FR-2"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-3",
+      "name": "Service detail",
+      "features": [
+        "FR-2"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-4",
+      "name": "Industries hub",
+      "features": [
+        "FR-3"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-5",
+      "name": "Industry detail",
+      "features": [
+        "FR-3"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-6",
+      "name": "About",
+      "features": [
+        "FR-4"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-7",
+      "name": "Insights index",
+      "features": [
+        "FR-5"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-8",
+      "name": "Insight article",
+      "features": [
+        "FR-5"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-9",
+      "name": "Contact",
+      "features": [
+        "FR-6"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-10",
+      "name": "Book a consultation",
+      "features": [
+        "FR-7"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-11",
+      "name": "Booking confirmed",
+      "features": [
+        "FR-7",
+        "FR-8"
+      ],
+      "roles": [
+        "Client"
+      ]
+    },
+    {
+      "id": "SCR-12",
+      "name": "Manage booking",
+      "features": [
+        "FR-10"
+      ],
+      "roles": [
+        "Client"
+      ]
+    },
+    {
+      "id": "SCR-13",
+      "name": "Admin sign-in",
+      "features": [
+        "FR-9"
+      ],
+      "roles": [
+        "Admin"
+      ]
+    },
+    {
+      "id": "SCR-14",
+      "name": "Admin bookings & inquiries",
+      "features": [
+        "FR-9"
+      ],
+      "roles": [
+        "Admin"
+      ]
+    },
+    {
+      "id": "SCR-15",
+      "name": "Admin availability",
+      "features": [
+        "FR-9",
+        "FR-12"
+      ],
+      "roles": [
+        "Admin"
+      ]
+    },
+    {
+      "id": "SCR-16",
+      "name": "Legal pages",
+      "features": [
+        "FR-11"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    },
+    {
+      "id": "SCR-17",
+      "name": "Not found",
+      "features": [
+        "FR-1"
+      ],
+      "roles": [
+        "Visitor"
+      ]
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/availability",
+      "feature": "FR-7",
+      "auth": "public"
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings",
+      "feature": "FR-7",
+      "auth": "public"
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/{id}/ics",
+      "feature": "FR-8",
+      "auth": "token"
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookings/manage/{token}",
+      "feature": "FR-10",
+      "auth": "token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/manage/{token}/cancel",
+      "feature": "FR-10",
+      "auth": "token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/manage/{token}/reschedule",
+      "feature": "FR-10",
+      "auth": "token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/inquiries",
+      "feature": "FR-6",
+      "auth": "public"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/bookings",
+      "feature": "FR-9",
+      "auth": "required"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/bookings/{id}",
+      "feature": "FR-9",
+      "auth": "required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/availability",
+      "feature": "FR-9",
+      "auth": "required"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/availability",
+      "feature": "FR-9",
+      "auth": "required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/blackouts",
+      "feature": "FR-9",
+      "auth": "required"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/blackouts",
+      "feature": "FR-9",
+      "auth": "required"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/blackouts/{id}",
+      "feature": "FR-9",
+      "auth": "required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/inquiries",
+      "feature": "FR-9",
+      "auth": "required"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/inquiries/{id}",
+      "feature": "FR-9",
+      "auth": "required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cron/reminders",
+      "feature": "FR-8",
+      "auth": "cron-secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/google/connect",
+      "feature": "FR-12",
+      "auth": "required"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/google/callback",
+      "feature": "FR-12",
+      "auth": "required"
+    }
+  ],
+  "roadmap": [
+    {
+      "phase": 1,
+      "name": "MVP launch",
+      "features": [
+        "FR-1",
+        "FR-2",
+        "FR-3",
+        "FR-4",
+        "FR-6",
+        "FR-7",
+        "FR-8",
+        "FR-9",
+        "FR-11"
+      ]
+    },
+    {
+      "phase": 1.1,
+      "name": "Fast follow",
+      "features": [
+        "FR-5",
+        "FR-10"
+      ]
+    },
+    {
+      "phase": 2,
+      "name": "Calendar & polish",
+      "features": [
+        "FR-12"
+      ]
+    }
+  ]
+}

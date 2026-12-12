@@ -1,26 +1,192 @@
 @import "tailwindcss";
 
+/* ── Design tokens (04 §1). The ONLY place raw hex values live. ── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #0f1e33;
+  --ink-soft: #1b2d47;
+  --green: #1f5f4a;
+  --green-hover: #184d3c;
+  --green-tint: #e6f0ec;
+  --sand: #f5efe6;
+  --sand-deep: #ebe2d3;
+  --brass: #b08a4e;
+  --brass-deep: #7a5c2e;
+  --slate: #5b6675;
+  --line: #e4ddd1;
+  --white: #ffffff;
+  --booked-bg: #e5e7eb;
+  --booked-fg: #4b5563;
+  --danger: #b42318;
+  --danger-tint: #fdecea;
+  --warning: #8a5a00;
+  --warning-tint: #fff4dc;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-green: var(--green);
+  --color-green-hover: var(--green-hover);
+  --color-green-tint: var(--green-tint);
+  --color-sand: var(--sand);
+  --color-sand-deep: var(--sand-deep);
+  --color-brass: var(--brass);
+  --color-brass-deep: var(--brass-deep);
+  --color-slate: var(--slate);
+  --color-line: var(--line);
+  --color-booked-bg: var(--booked-bg);
+  --color-booked-fg: var(--booked-fg);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --radius-card: 12px;
+  --container-content: 1200px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-serif {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible 2px green focus ring with offset everywhere (04 §6). */
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.container-content {
+  width: 100%;
+  max-width: var(--container-content);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+@media (min-width: 640px) {
+  .container-content {
+    padding-inline: 1.5rem;
+  }
+}
+
+.section {
+  padding-block: 64px;
+}
+@media (min-width: 1024px) {
+  .section {
+    padding-block: 96px;
+  }
+}
+
+.hairline {
+  height: 1px;
+  background: var(--brass);
+  opacity: 0.55;
+}
+
+/* Long-form prose (MDX bodies, legal pages). */
+.prose-gap {
+  max-width: 72ch;
+  color: var(--ink);
+  line-height: 1.75;
+  font-size: 1.0625rem;
+}
+.prose-gap h2 {
+  font-size: 1.6rem;
+  line-height: 1.25;
+  margin: 2.25rem 0 0.75rem;
+  scroll-margin-top: 6rem;
+}
+.prose-gap h3 {
+  font-size: 1.25rem;
+  margin: 1.75rem 0 0.5rem;
+}
+.prose-gap p {
+  margin: 0 0 1.1rem;
+}
+.prose-gap ul,
+.prose-gap ol {
+  margin: 0 0 1.1rem;
+  padding-left: 1.4rem;
+}
+.prose-gap ul {
+  list-style: disc;
+}
+.prose-gap ol {
+  list-style: decimal;
+}
+.prose-gap li {
+  margin: 0.35rem 0;
+}
+.prose-gap li::marker {
+  color: var(--brass-deep);
+}
+.prose-gap a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose-gap strong {
+  font-weight: 600;
+}
+
+/* Scroll reveal — disabled under reduced motion. */
+.reveal {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 250ms ease,
+    transform 250ms ease;
+}
+.reveal[data-visible="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Booked slot (CLAUDE.md §3.2): gray fill, gray text, strikethrough. */
+.slot-booked {
+  background: var(--booked-bg);
+  color: var(--booked-fg);
+  cursor: not-allowed;
+}
+.slot-booked .slot-time {
+  text-decoration: line-through;
 }

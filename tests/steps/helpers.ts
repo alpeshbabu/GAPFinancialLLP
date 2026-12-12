@@ -1,0 +1,48 @@
+import type { APIRequestContext } from "@playwright/test";
+import { manageTokenFor, hashToken, generateBookingId } from "@/lib/booking/tokens";
+import { db } from "./fixtures";
+
+export function bookingBody(slotStart: Date, email = "pat@example.com", extra: Record<string, unknown> = {}) {
+  return {
+    slotStart: slotStart.toISOString(),
+    name: "Pat Example",
+    email,
+    serviceInterest: "PAYROLL",
+    clientTimezone: "America/New_York",
+    consent: true,
+    turnstileToken: "test",
+    ...extra,
+  };
+}
+
+export async function postBooking(request: APIRequestContext, ip: string, body: Record<string, unknown>) {
+  return request.post("/api/bookings", { data: body, headers: { "x-forwarded-for": ip } });
+}
+
+/** Insert a CONFIRMED booking directly (bypasses notice/horizon, for setup only). */
+export async function insertBooking(slotStart: Date, opts: { email?: string; name?: string; status?: "CONFIRMED" | "CANCELLED"; serviceInterest?: "PAYROLL" | "TAX_PLANNING_PREPARATION" } = {}) {
+  const id = generateBookingId();
+  const token = manageTokenFor(id);
+  const status = opts.status ?? "CONFIRMED";
+  await db().booking.create({
+    data: {
+      id,
+      slotStart,
+      slotEnd: new Date(slotStart.getTime() + 3_600_000),
+      activeSlotKey: status === "CONFIRMED" ? slotStart.toISOString() : null,
+      status,
+      name: opts.name ?? "Jordan Client",
+      email: opts.email ?? "jordan@example.com",
+      serviceInterest: opts.serviceInterest ?? "PAYROLL",
+      clientTimezone: "America/Los_Angeles",
+      manageTokenHash: hashToken(token),
+      emailStatus: "SENT",
+    },
+  });
+  return { id, token };
+}
+
+export async function availability(request: APIRequestContext, from: string, to: string) {
+  const res = await request.get(`/api/availability?from=${from}&to=${to}`);
+  return (await res.json()) as { slots: { start: string; end: string; state: string }[] };
+}

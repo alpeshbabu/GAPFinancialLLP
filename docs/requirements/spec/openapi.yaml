@@ -1,0 +1,555 @@
+openapi: 3.1.0
+info:
+  title: GAP Financial Website API
+  version: 0.1.0
+  description: >
+    Public booking/inquiry API and admin API for the GAP Financial website.
+    All timestamps are ISO-8601 UTC. Errors use the Error schema.
+servers:
+  - url: https://{domain}
+    variables:
+      domain: { default: gapfinancial.example }
+  - url: http://localhost:3000
+
+tags:
+  - { name: Availability, description: 'FR-7' }
+  - { name: Bookings, description: 'FR-7, FR-8' }
+  - { name: Manage, description: 'FR-10' }
+  - { name: Inquiries, description: 'FR-6' }
+  - { name: Admin, description: 'FR-9' }
+  - { name: Cron, description: 'FR-8' }
+  - { name: Google, description: 'FR-12 (Phase 2)' }
+
+components:
+  securitySchemes:
+    adminSession:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: Better Auth session cookie for an allow-listed admin.
+    cronSecret:
+      type: http
+      scheme: bearer
+      description: CRON_SECRET bearer token (Vercel Cron).
+
+  parameters:
+    ManageToken:
+      name: token
+      in: path
+      required: true
+      schema: { type: string, minLength: 43, maxLength: 64 }
+      description: Base64url manage token from the client's email (stored hashed).
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Validation failed or captcha failed
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Unauthorized:
+      description: Not signed in / bad secret
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: Not found
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Conflict:
+      description: SLOT_TAKEN — slot already has an active booking
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Unprocessable:
+      description: SLOT_UNAVAILABLE | BOOKING_LIMIT | CUTOFF_PASSED | INVALID_STATE
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    TooMany:
+      description: Rate limited
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_ERROR, CAPTCHA_FAILED, UNAUTHORIZED, NOT_FOUND, SLOT_TAKEN, SLOT_UNAVAILABLE, BOOKING_LIMIT, CUTOFF_PASSED, INVALID_STATE, RATE_LIMITED, INTERNAL]
+            message: { type: string }
+            fields:
+              type: object
+              additionalProperties: { type: string }
+
+    ServiceSlug:
+      type: string
+      enum: [BOOKKEEPING_MONTHLY_CLOSE, PAYROLL, FINANCIAL_STATEMENTS, FRACTIONAL_CFO, TAX_PLANNING_PREPARATION, NEW_ENTITY_SETUP, OTHER]
+    RevenueBand:
+      type: string
+      enum: [UNDER_500K, FROM_500K_TO_2M, FROM_2M_TO_10M, FROM_10M_TO_50M, OVER_50M]
+    EntityType:
+      type: string
+      enum: [SOLE_PROP, LLC, S_CORP, C_CORP, PARTNERSHIP, NONPROFIT, NOT_FORMED, INDIVIDUAL]
+    BookingStatus:
+      type: string
+      enum: [CONFIRMED, CANCELLED, COMPLETED, NO_SHOW]
+    EmailStatus:
+      type: string
+      enum: [PENDING, SENT, FAILED]
+
+    Slot:
+      type: object
+      required: [start, end, state]
+      properties:
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        state: { type: string, enum: [available, booked] }
+      description: Booked slots carry no booker information.
+
+    AvailabilityResponse:
+      type: object
+      required: [timezone, slotMinutes, generatedAt, slots]
+      properties:
+        timezone: { type: string, example: America/Los_Angeles, description: 'Firm time zone' }
+        slotMinutes: { type: integer, example: 60 }
+        generatedAt: { type: string, format: date-time }
+        earliest: { type: string, format: date-time }
+        latest: { type: string, format: date-time }
+        slots:
+          type: array
+          items: { $ref: '#/components/schemas/Slot' }
+
+    BookingCreate:
+      type: object
+      required: [slotStart, name, email, serviceInterest, clientTimezone, consent, turnstileToken]
+      properties:
+        slotStart: { type: string, format: date-time }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 30 }
+        company: { type: string, maxLength: 160 }
+        serviceInterest: { $ref: '#/components/schemas/ServiceSlug' }
+        revenueBand: { $ref: '#/components/schemas/RevenueBand' }
+        entityType: { $ref: '#/components/schemas/EntityType' }
+        message: { type: string, maxLength: 1000 }
+        clientTimezone: { type: string, example: America/New_York }
+        consent: { type: boolean, const: true }
+        turnstileToken: { type: string }
+        website: { type: string, description: 'Honeypot — must be empty' }
+
+    BookingCreated:
+      type: object
+      required: [id, slotStart, slotEnd, manageUrl, icsUrl]
+      properties:
+        id: { type: string }
+        slotStart: { type: string, format: date-time }
+        slotEnd: { type: string, format: date-time }
+        meetingUrl: { type: string, format: uri }
+        manageUrl: { type: string, format: uri }
+        icsUrl: { type: string, format: uri }
+
+    ManagedBooking:
+      type: object
+      required: [id, slotStart, slotEnd, status, name, serviceInterest, canModify]
+      properties:
+        id: { type: string }
+        slotStart: { type: string, format: date-time }
+        slotEnd: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        name: { type: string }
+        serviceInterest: { $ref: '#/components/schemas/ServiceSlug' }
+        meetingUrl: { type: string, format: uri }
+        canModify: { type: boolean, description: 'false when inside cancel cutoff or not CONFIRMED' }
+
+    AdminBooking:
+      allOf:
+        - $ref: '#/components/schemas/ManagedBooking'
+        - type: object
+          properties:
+            email: { type: string, format: email }
+            phone: { type: string }
+            company: { type: string }
+            revenueBand: { $ref: '#/components/schemas/RevenueBand' }
+            entityType: { $ref: '#/components/schemas/EntityType' }
+            message: { type: string }
+            clientTimezone: { type: string }
+            emailStatus: { $ref: '#/components/schemas/EmailStatus' }
+            cancelReason: { type: string }
+            cancelledBy: { type: string, enum: [CLIENT, ADMIN] }
+            createdAt: { type: string, format: date-time }
+
+    AvailabilityRule:
+      type: object
+      required: [weekday, startMinute, endMinute, active]
+      properties:
+        id: { type: string }
+        weekday: { type: integer, minimum: 0, maximum: 6 }
+        startMinute: { type: integer, minimum: 0, maximum: 1439 }
+        endMinute: { type: integer, minimum: 1, maximum: 1440 }
+        active: { type: boolean }
+
+    BookingSettings:
+      type: object
+      required: [timezone, slotMinutes, minNoticeHours, horizonDays, maxActivePerEmail, cancelCutoffHours]
+      properties:
+        timezone: { type: string }
+        slotMinutes: { type: integer, enum: [60] }
+        minNoticeHours: { type: integer, minimum: 0, maximum: 168 }
+        horizonDays: { type: integer, minimum: 1, maximum: 180 }
+        maxActivePerEmail: { type: integer, minimum: 1, maximum: 10 }
+        cancelCutoffHours: { type: integer, minimum: 0, maximum: 72 }
+        meetingUrl: { type: string, format: uri }
+
+    AvailabilityConfig:
+      type: object
+      required: [rules, settings]
+      properties:
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/AvailabilityRule' }
+        settings: { $ref: '#/components/schemas/BookingSettings' }
+
+    AvailabilitySaveResult:
+      allOf:
+        - $ref: '#/components/schemas/AvailabilityConfig'
+        - type: object
+          properties:
+            affectedBookings:
+              type: array
+              description: CONFIRMED future bookings now outside availability (not auto-cancelled)
+              items: { $ref: '#/components/schemas/AdminBooking' }
+
+    Blackout:
+      type: object
+      required: [startsAt, endsAt]
+      properties:
+        id: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        label: { type: string, maxLength: 80 }
+
+    InquiryCreate:
+      type: object
+      required: [name, email, serviceInterest, message, consent, turnstileToken]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email }
+        phone: { type: string, maxLength: 30 }
+        company: { type: string, maxLength: 160 }
+        serviceInterest: { $ref: '#/components/schemas/ServiceSlug' }
+        message: { type: string, minLength: 20, maxLength: 2000 }
+        consent: { type: boolean, const: true }
+        turnstileToken: { type: string }
+        website: { type: string, description: 'Honeypot — must be empty' }
+
+    Inquiry:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        company: { type: string }
+        serviceInterest: { $ref: '#/components/schemas/ServiceSlug' }
+        message: { type: string }
+        status: { type: string, enum: [NEW, RESPONDED, ARCHIVED] }
+        emailStatus: { $ref: '#/components/schemas/EmailStatus' }
+        createdAt: { type: string, format: date-time }
+
+paths:
+  /api/availability:
+    get:
+      tags: [Availability]
+      summary: List offered slots (available + booked) in a date range
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date }, description: 'Inclusive, in firm TZ' }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: 'Inclusive; range ≤ 31 days' }
+        - { name: excludeBookingId, in: query, required: false, schema: { type: string }, description: 'Used by reschedule to show own slot as current' }
+      responses:
+        '200':
+          description: Slots
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/bookings:
+    post:
+      tags: [Bookings]
+      summary: Create a consultation booking (one active booking per slot)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BookingCreate' } } }
+      responses:
+        '201':
+          description: Booked
+          content: { application/json: { schema: { $ref: '#/components/schemas/BookingCreated' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /api/bookings/{id}/ics:
+    get:
+      tags: [Bookings]
+      summary: Download the iCalendar invite
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - { name: t, in: query, required: true, schema: { type: string }, description: 'Manage token' }
+      responses:
+        '200':
+          description: iCalendar file
+          content: { text/calendar: { schema: { type: string } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/bookings/manage/{token}:
+    get:
+      tags: [Manage]
+      summary: Get booking by manage token
+      parameters: [ { $ref: '#/components/parameters/ManageToken' } ]
+      responses:
+        '200':
+          description: Booking
+          content: { application/json: { schema: { $ref: '#/components/schemas/ManagedBooking' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/bookings/manage/{token}/cancel:
+    post:
+      tags: [Manage]
+      summary: Client cancels booking
+      parameters: [ { $ref: '#/components/parameters/ManageToken' } ]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { reason: { type: string, maxLength: 500 } } }
+      responses:
+        '200':
+          description: Cancelled
+          content: { application/json: { schema: { $ref: '#/components/schemas/ManagedBooking' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /api/bookings/manage/{token}/reschedule:
+    post:
+      tags: [Manage]
+      summary: Move booking to another available slot (atomic)
+      parameters: [ { $ref: '#/components/parameters/ManageToken' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slotStart]
+              properties:
+                slotStart: { type: string, format: date-time }
+                clientTimezone: { type: string }
+      responses:
+        '200':
+          description: Rescheduled
+          content: { application/json: { schema: { $ref: '#/components/schemas/ManagedBooking' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /api/inquiries:
+    post:
+      tags: [Inquiries]
+      summary: Submit contact form
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/InquiryCreate' } } }
+      responses:
+        '201':
+          description: Stored (or silently dropped if honeypot filled — returns 201 with empty body)
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  /api/admin/bookings:
+    get:
+      tags: [Admin]
+      summary: List bookings
+      security: [ { adminSession: [] } ]
+      parameters:
+        - { name: scope, in: query, schema: { type: string, enum: [upcoming, past, cancelled], default: upcoming } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/BookingStatus' } }
+        - { name: q, in: query, schema: { type: string }, description: 'Search name/email' }
+      responses:
+        '200':
+          description: Bookings
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminBooking' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/bookings/{id}:
+    patch:
+      tags: [Admin]
+      summary: Cancel / complete / no-show a booking
+      security: [ { adminSession: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [cancel, complete, no_show] }
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Updated
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdminBooking' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /api/admin/availability:
+    get:
+      tags: [Admin]
+      summary: Get weekly rules and booking settings
+      security: [ { adminSession: [] } ]
+      responses:
+        '200':
+          description: Config
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityConfig' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [Admin]
+      summary: Replace weekly rules and settings
+      security: [ { adminSession: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityConfig' } } }
+      responses:
+        '200':
+          description: Saved; includes affected bookings warning list
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilitySaveResult' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/blackouts:
+    get:
+      tags: [Admin]
+      summary: List upcoming blackouts
+      security: [ { adminSession: [] } ]
+      responses:
+        '200':
+          description: Blackouts
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Blackout' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Admin]
+      summary: Create blackout
+      security: [ { adminSession: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Blackout' } } }
+      responses:
+        '201':
+          description: Created; includes affected bookings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  blackout: { $ref: '#/components/schemas/Blackout' }
+                  affectedBookings:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminBooking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/blackouts/{id}:
+    delete:
+      tags: [Admin]
+      summary: Delete blackout
+      security: [ { adminSession: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '204': { description: 'Deleted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/admin/inquiries:
+    get:
+      tags: [Admin]
+      summary: List inquiries
+      security: [ { adminSession: [] } ]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [NEW, RESPONDED, ARCHIVED] } }
+      responses:
+        '200':
+          description: Inquiries
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Inquiry' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/inquiries/{id}:
+    patch:
+      tags: [Admin]
+      summary: Update inquiry status
+      security: [ { adminSession: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [NEW, RESPONDED, ARCHIVED] }
+      responses:
+        '200':
+          description: Updated
+          content: { application/json: { schema: { $ref: '#/components/schemas/Inquiry' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/cron/reminders:
+    get:
+      tags: [Cron]
+      summary: Send due 24h reminders and retry failed emails (idempotent)
+      security: [ { cronSecret: [] } ]
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  remindersSent: { type: integer }
+                  retried: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/google/connect:
+    get:
+      tags: [Google]
+      summary: Start Google OAuth (Phase 2)
+      security: [ { adminSession: [] } ]
+      responses:
+        '302': { description: 'Redirect to Google consent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/google/callback:
+    get:
+      tags: [Google]
+      summary: Google OAuth callback (Phase 2)
+      security: [ { adminSession: [] } ]
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        '302': { description: 'Redirect to /admin/availability' }
+        '400': { $ref: '#/components/responses/BadRequest' }

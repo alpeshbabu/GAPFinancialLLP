@@ -4,6 +4,10 @@
 # Preview deploys share the production database, so they never migrate or seed.
 set -euo pipefail
 
+# The client is git-ignored and normally built by `postinstall`; with a restored build cache
+# pnpm may skip that hook, so generate it explicitly before anything imports it.
+pnpm prisma generate
+
 if [ "${VERCEL_ENV:-}" = "production" ]; then
   pnpm prisma migrate deploy
   pnpm prisma db seed

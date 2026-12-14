@@ -7,7 +7,7 @@ import { PrismaClient } from "../lib/generated/prisma/client";
 
 loadEnv({ path: ".env.local" });
 
-const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL!;
+const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL!;
 const prisma = new PrismaClient({
   adapter: /neon\.tech/.test(url) ? new PrismaNeon({ connectionString: url }) : new PrismaPg({ connectionString: url }),
 });

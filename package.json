@@ -18,6 +18,11 @@
     "db:status": "bash scripts/db.sh status",
     "db:psql": "bash scripts/db.sh psql",
     "db:backup": "bash scripts/db.sh backup",
+    "neon:status": "DB_TARGET=neon prisma migrate status",
+    "neon:migrate": "DB_TARGET=neon prisma migrate deploy",
+    "neon:seed": "DB_TARGET=neon prisma db seed",
+    "neon:studio": "DB_TARGET=neon prisma studio",
+    "neon:set-password": "tsx --env-file=.env.neon scripts/set-password.ts",
     "admin:set-password": "tsx --env-file-if-exists=.env.local scripts/set-password.ts",
     "postinstall": "prisma generate",
     "format": "prettier --write ."

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, Loader2, Video } from "lucide-react";
 import { useState } from "react";
-import { booking as copy, serviceLabel } from "@/content/site";
+import { booking as copy, bookingRequested, serviceLabel } from "@/content/site";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -16,7 +16,7 @@ type Managed = {
   id: string;
   slotStart: string;
   slotEnd: string;
-  status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+  status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
   name: string;
   serviceInterest: ServiceSlugEnum;
   meetingUrl?: string;
@@ -44,6 +44,8 @@ export function ManageBooking({
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const tz = b.clientTimezone;
   const when = formatSlotWithFirm(new Date(b.slotStart), new Date(b.slotEnd), tz, firmTimezone);
+  const active = b.status === "PENDING" || b.status === "CONFIRMED";
+  const pendingCopy = bookingRequested.body;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -59,7 +61,9 @@ export function ManageBooking({
 
       <div className="mt-6 rounded-[16px] border border-line bg-white p-6 md:p-8" data-testid="manage-card">
         <div className="flex flex-wrap items-center gap-2">
+          {b.status === "PENDING" && <Badge tone="warning">Awaiting confirmation</Badge>}
           {b.status === "CONFIRMED" && <Badge tone="green">Confirmed</Badge>}
+          {b.status === "DECLINED" && <Badge tone="gray">Declined</Badge>}
           {b.status === "CANCELLED" && <Badge tone="gray">Cancelled</Badge>}
           {(b.status === "COMPLETED" || b.status === "NO_SHOW") && <Badge tone="gray">Past</Badge>}
           <span className="text-sm text-slate">{serviceLabel(b.serviceInterest)}</span>
@@ -68,6 +72,11 @@ export function ManageBooking({
           {when}
         </p>
         <p className="mt-1 text-slate">Booked for {b.name}</p>
+        {b.status === "PENDING" && (
+          <p className="mt-3 text-[15px] text-slate" data-testid="pending-note">
+            {pendingCopy}
+          </p>
+        )}
         {b.meetingUrl && b.status === "CONFIRMED" && (
           <p className="mt-4 flex items-start gap-2 text-[15px]">
             <Video className="mt-0.5 size-5 text-green" aria-hidden />
@@ -77,13 +86,13 @@ export function ManageBooking({
           </p>
         )}
 
-        {b.status === "CANCELLED" && (
+        {(b.status === "CANCELLED" || b.status === "DECLINED") && (
           <Link href={rebookHref} className={buttonVariants({ className: "mt-6" })}>
             Book a new time
           </Link>
         )}
 
-        {b.status === "CONFIRMED" && !b.canModify && (
+        {active && !b.canModify && (
           <div className="mt-6 flex gap-3 rounded-lg bg-warning-tint p-4 text-[15px] text-warning" data-testid="cutoff-message">
             <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
             <p>
@@ -95,7 +104,7 @@ export function ManageBooking({
           </div>
         )}
 
-        {b.status === "CONFIRMED" && b.canModify && mode === "view" && (
+        {active && b.canModify && mode === "view" && (
           <div className="mt-6 flex flex-wrap gap-3">
             <Button onClick={() => setMode("reschedule")}>
               <CalendarClock className="size-4" aria-hidden /> Reschedule
@@ -112,7 +121,7 @@ export function ManageBooking({
         )}
       </div>
 
-      {b.status === "CONFIRMED" && b.canModify && mode === "reschedule" && (
+      {active && b.canModify && mode === "reschedule" && (
         <Reschedule
           token={token}
           booking={b}

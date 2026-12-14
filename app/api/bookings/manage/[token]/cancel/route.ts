@@ -2,7 +2,7 @@ import { after, NextResponse } from "next/server";
 import { apiError, readJson, validationError } from "@/lib/api";
 import { toManagedBooking } from "@/lib/booking/managed";
 import { sendBookingCancelled } from "@/lib/booking/notifications";
-import { canClientModify, cancelBooking, findByToken, getSettings } from "@/lib/booking/service";
+import { canClientModify, cancelBooking, findByToken, getSettings, isActiveStatus } from "@/lib/booking/service";
 import { manageCancelSchema } from "@/lib/validation/booking";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
 
   const now = new Date();
   const settings = await getSettings();
-  if (booking.status !== "CONFIRMED") return apiError(422, "INVALID_STATE", "This booking is no longer active.");
+  if (!isActiveStatus(booking.status)) return apiError(422, "INVALID_STATE", "This booking is no longer active.");
   if (!canClientModify(booking, settings, now)) {
     return apiError(422, "CUTOFF_PASSED", "It's too close to the start time to change online. Please email us.");
   }

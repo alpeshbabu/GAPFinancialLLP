@@ -18,7 +18,7 @@ import { ENTITY_TYPE_LABELS } from "@/lib/validation/common";
 import { ACTIVITY_TYPE_LABELS } from "@/lib/validation/portal";
 
 const ACTIVITY_ICON = { NOTE: StickyNote, CALL: PhoneCall, EMAIL: Mail, MEETING: Users } as const;
-const BOOKING_LABEL = { CONFIRMED: "Confirmed", CANCELLED: "Cancelled", COMPLETED: "Completed", NO_SHOW: "No-show" } as const;
+const BOOKING_LABEL = { PENDING: "Awaiting confirmation", CONFIRMED: "Confirmed", DECLINED: "Declined", CANCELLED: "Cancelled", COMPLETED: "Completed", NO_SHOW: "No-show" } as const;
 
 type TimelineItem = { key: string; at: Date; Icon: typeof Mail; title: React.ReactNode; body?: string; meta?: string };
 
@@ -46,8 +46,8 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
       Icon: CalendarDays,
       title: (
         <span>
-          Booked a consultation for{" "}
-          <Link href={`/admin/bookings?id=${b.id}&scope=${b.status === "CANCELLED" ? "cancelled" : b.slotStart > new Date() ? "upcoming" : "past"}`} className="font-medium text-green">
+          {b.status === "PENDING" ? "Requested" : "Booked"} a consultation for{" "}
+          <Link href={`/admin/bookings?id=${b.id}&scope=${b.status === "CANCELLED" || b.status === "DECLINED" ? "cancelled" : b.status === "PENDING" ? "requests" : b.slotStart > new Date() ? "upcoming" : "past"}`} className="font-medium text-green">
             {when(b.slotStart)}
           </Link>{" "}
           · {BOOKING_LABEL[b.status]}

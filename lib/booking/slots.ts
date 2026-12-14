@@ -33,7 +33,7 @@ export type Slot = { start: Date; end: Date; state: SlotState };
 export type GenerateSlotsInput = {
   rules: AvailabilityRuleInput[];
   blackouts: Interval[];
-  /** ISO UTC strings of slot starts that hold a CONFIRMED booking. */
+  /** ISO UTC strings of slot starts that hold an active (PENDING or CONFIRMED) booking. */
   bookedKeys: Iterable<string>;
   /** Phase 2: external busy time (Google free/busy). */
   busy?: Interval[];
@@ -116,7 +116,7 @@ export function isSlotOffered(input: IsSlotOfferedInput): boolean {
   return slots.some((s) => slotKey(s.start) === key);
 }
 
-/** CONFIRMED bookings that would no longer be offered under new rules/blackouts (R-9). */
+/** Active (PENDING or CONFIRMED) bookings that would no longer be offered under new rules/blackouts (R-9). */
 export function findAffected<T extends { slotStart: Date }>(
   bookings: T[],
   ctx: Omit<IsSlotOfferedInput, "slotStart" | "now"> & { now: Date },

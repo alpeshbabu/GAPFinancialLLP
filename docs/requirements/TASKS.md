@@ -85,13 +85,13 @@ Legend: **Implements** → PRD feature / user stories. Gherkin files are in `tes
 ### T-11 — Booking UI
 - Implements: FR-7 (US-7.1, US-7.2, US-7.3)
 - Depends on: T-10
-- Do: `/book` per 04 SCR-10: MonthCalendar (grid keyboard nav), SlotList (radiogroup; booked = gray `#E5E7EB`/`#4B5563`, strikethrough, "Booked" badge, `aria-disabled`), TimezoneSelect (defaults to the browser), BookingForm (react-hook-form + shared Zod, form-timing token, honeypot, optional Turnstile), `?service=` preselect, refetch on focus and every 60 s, 409 handling that keeps inputs, loading/empty/error states, `/book/confirmed` (SCR-11).
+- Do: `/book` per 04 SCR-10: MonthCalendar (grid keyboard nav), SlotList (radiogroup; booked = gray `#E5E7EB`/`#4B5563`, strikethrough, "Booked" badge, `aria-disabled`), TimezoneSelect (defaults to the browser), BookingForm (react-hook-form + shared Zod, form-timing token, honeypot, optional Turnstile), `?service=` preselect, refetch on focus and every 60 s, 409 handling that keeps inputs, loading/empty/error states, `/book/requested` (SCR-11, "request received").
 - Done when: `consultation-booking.feature` passes in full; axe finds no violations on `/book`.
 
 ### T-12 — Booking notifications + reminders
 - Implements: FR-8 (US-8.1, US-8.2, US-8.3)
 - Depends on: T-10, T-9a
-- Do: templates: client confirmation (with .ics), firm notification, reminder, cancellation; send via `after()` after the 201 and record `emailStatus`; `GET /api/cron/reminders` (CRON_SECRET, idempotent via `reminderSentAt`, retries FAILED emails); `vercel.json` cron (hourly on Pro; daily 36 h window on Hobby, per 06 §5); `GET /api/bookings/{id}/ics`.
+- Do: templates: client request-received, firm request alert (confirm/decline links), client confirmation (with .ics), firm calendar invitation (METHOD:REQUEST), decline, reminder, cancellation; send via `after()` after the 201 and record `emailStatus`; `GET /api/cron/reminders` (CRON_SECRET, idempotent via `reminderSentAt`, retries FAILED emails); `vercel.json` cron (hourly on Pro; daily 36 h window on Hobby, per 06 §5); `GET /api/bookings/{id}/ics`.
 - Done when: `booking-notifications.feature` passes.
 
 ### T-13 — Contact form

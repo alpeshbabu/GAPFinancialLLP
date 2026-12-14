@@ -2,7 +2,7 @@ import "server-only";
 import { apiError } from "@/lib/api";
 import { getAdminSession, type AdminSession } from "@/lib/auth";
 import type { Booking, Inquiry } from "@/lib/generated/prisma/client";
-import { getSettings } from "@/lib/booking/service";
+import { getSettings, isActiveStatus } from "@/lib/booking/service";
 import { isOwner } from "@/lib/permissions";
 
 /**
@@ -31,7 +31,9 @@ export async function toAdminBooking(b: Booking, now = new Date()) {
     status: b.status,
     name: b.name,
     serviceInterest: b.serviceInterest,
-    canModify: b.status === "CONFIRMED" && b.slotStart > now,
+    canModify: isActiveStatus(b.status) && b.slotStart > now,
+    confirmedAt: b.confirmedAt?.toISOString(),
+    declineReason: b.declineReason ?? undefined,
     email: b.email,
     phone: b.phone ?? undefined,
     company: b.company ?? undefined,

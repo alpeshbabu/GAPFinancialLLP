@@ -26,7 +26,7 @@ export async function postBooking(request: APIRequestContext, ip: string, body: 
 }
 
 /** Insert a CONFIRMED booking directly (bypasses notice/horizon, for setup only). */
-export async function insertBooking(slotStart: Date, opts: { email?: string; name?: string; status?: "CONFIRMED" | "CANCELLED"; serviceInterest?: "PAYROLL" | "TAX_PLANNING_PREPARATION" } = {}) {
+export async function insertBooking(slotStart: Date, opts: { email?: string; name?: string; status?: "PENDING" | "CONFIRMED" | "CANCELLED"; serviceInterest?: "PAYROLL" | "TAX_PLANNING_PREPARATION" } = {}) {
   const id = generateBookingId();
   const token = manageTokenFor(id);
   const status = opts.status ?? "CONFIRMED";
@@ -35,8 +35,9 @@ export async function insertBooking(slotStart: Date, opts: { email?: string; nam
       id,
       slotStart,
       slotEnd: new Date(slotStart.getTime() + 3_600_000),
-      activeSlotKey: status === "CONFIRMED" ? slotStart.toISOString() : null,
+      activeSlotKey: status === "CANCELLED" ? null : slotStart.toISOString(),
       status,
+      confirmedAt: status === "CONFIRMED" ? new Date() : null,
       name: opts.name ?? "Jordan Client",
       email: opts.email ?? "jordan@example.com",
       serviceInterest: opts.serviceInterest ?? "PAYROLL",

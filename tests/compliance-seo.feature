@@ -18,6 +18,6 @@ Feature: Compliance, legal pages, SEO and analytics
 
   Scenario: Booking conversion event without PII              # US-11.2
     Given I complete a booking for service "PAYROLL"
-    When the confirmation page loads
-    Then a "booking_confirmed" analytics event is recorded with service "PAYROLL"
+    When the request-received page loads
+    Then a "booking_requested" analytics event is recorded with service "PAYROLL"
     And the event contains no name, email or phone

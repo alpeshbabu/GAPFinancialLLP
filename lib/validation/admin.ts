@@ -2,13 +2,13 @@ import { z } from "zod";
 import { isValidTimeZone } from "@/lib/booking/tz";
 
 export const adminBookingQuerySchema = z.object({
-  scope: z.enum(["upcoming", "past", "cancelled"]).default("upcoming"),
-  status: z.enum(["CONFIRMED", "CANCELLED", "COMPLETED", "NO_SHOW"]).optional(),
+  scope: z.enum(["requests", "upcoming", "past", "cancelled"]).default("upcoming"),
+  status: z.enum(["PENDING", "CONFIRMED", "DECLINED", "CANCELLED", "COMPLETED", "NO_SHOW"]).optional(),
   q: z.string().trim().max(120).optional(),
 });
 
 export const adminBookingActionSchema = z.object({
-  action: z.enum(["cancel", "complete", "no_show"]),
+  action: z.enum(["confirm", "decline", "cancel", "complete", "no_show"]),
   reason: z.string().trim().max(500).optional(),
 });
 

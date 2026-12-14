@@ -22,7 +22,9 @@ enum Role {
 }
 
 enum BookingStatus {
+  PENDING // requested by the client, awaiting the firm's confirmation (holds the slot)
   CONFIRMED
+  DECLINED // the firm declined the request (slot released)
   CANCELLED
   COMPLETED
   NO_SHOW
@@ -122,6 +124,7 @@ model Booking {
   slotStart     DateTime      @db.Timestamptz(3)
   slotEnd       DateTime      @db.Timestamptz(3)
   activeSlotKey String?       @unique
+  // New bookings are created as PENDING by the service; the column default is historical.
   status        BookingStatus @default(CONFIRMED)
 
   name            String
@@ -138,6 +141,9 @@ model Booking {
   emailStatus     EmailStatus @default(PENDING)
   reminderSentAt  DateTime?   @db.Timestamptz(3)
 
+  confirmedAt   DateTime? @db.Timestamptz(3)
+  declinedAt    DateTime? @db.Timestamptz(3)
+  declineReason String?
   cancelledAt  DateTime?    @db.Timestamptz(3)
   cancelledBy  CancelledBy?
   cancelReason String?

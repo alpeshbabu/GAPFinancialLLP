@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { BookingsTable } from "@/components/admin/bookings-table";
 import { toAdminBooking } from "@/lib/admin-api";
-import { listAdminBookings, type BookingScope } from "@/lib/admin-queries";
+import { listAdminBookings, pendingRequestCount, type BookingScope } from "@/lib/admin-queries";
 import { getSettings } from "@/lib/booking/service";
 import { clientIdsByEmail } from "@/lib/clients";
 import { cn } from "@/lib/cn";
 
 const TABS: { scope: BookingScope; label: string }[] = [
+  { scope: "requests", label: "Requests" },
   { scope: "upcoming", label: "Upcoming" },
   { scope: "past", label: "Past" },
   { scope: "cancelled", label: "Cancelled" },
@@ -17,7 +18,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
   const scope = (TABS.find((t) => t.scope === sp.scope)?.scope ?? "upcoming") as BookingScope;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 120) : undefined;
   const now = new Date();
-  const [rows, settings] = await Promise.all([listAdminBookings({ scope, q }, now), getSettings()]);
+  const [rows, settings, pending] = await Promise.all([listAdminBookings({ scope, q }, now), getSettings(), pendingRequestCount()]);
   const [bookings, clientIds] = await Promise.all([Promise.all(rows.map((b) => toAdminBooking(b, now))), clientIdsByEmail(rows.map((b) => b.email))]);
 
   return (
@@ -30,9 +31,14 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
               key={t.scope}
               href={`/admin/bookings?scope=${t.scope}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
               aria-current={t.scope === scope ? "page" : undefined}
-              className={cn("rounded-md px-4 py-2 text-sm", t.scope === scope ? "bg-ink text-white" : "text-slate hover:text-ink")}
+              className={cn("inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm", t.scope === scope ? "bg-ink text-white" : "text-slate hover:text-ink")}
             >
               {t.label}
+              {t.scope === "requests" && pending > 0 && (
+                <span className={cn("tabular rounded-full px-2 py-0.5 text-xs font-medium", t.scope === scope ? "bg-white/20" : "bg-warning-tint text-warning")} data-testid="requests-count">
+                  {pending}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

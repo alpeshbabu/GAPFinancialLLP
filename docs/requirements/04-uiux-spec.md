@@ -22,7 +22,7 @@ Header: Logo · Services ▾ (6) · Industries ▾ (7) · About · Insights · C
 ├── /about
 ├── /insights ─ /insights/{slug}
 ├── /contact
-├── /book ─ /book/confirmed ─ /book/manage/{token}
+├── /book ─ /book/requested ─ /book/manage/{token} ─ /book/review/{id} (firm, token-gated)
 ├── /privacy · /terms · /disclaimer · /accessibility
 └── /admin (noindex) ─ /admin/sign-in · /admin/bookings · /admin/availability · /admin/inquiries
 Footer: services list · industries list · company links · contact · legal links · licensing statement
@@ -42,7 +42,7 @@ Footer: services list · industries list · company links · contact · legal li
 | SCR-8 | Insight article | `/insights/[slug]` | Article + disclaimer + related service | Visitor | FR-5 |
 | SCR-9 | Contact | `/contact` | Inquiry form | Visitor | FR-6 |
 | SCR-10 | Book a consultation | `/book` | Calendar → slot → details | Visitor | FR-7 |
-| SCR-11 | Booking confirmed | `/book/confirmed` | Confirmation + add to calendar | Client | FR-7, FR-8 |
+| SCR-11 | Booking requested | `/book/requested` | Request received; the firm confirms by email | Client | FR-7, FR-8 |
 | SCR-12 | Manage booking | `/book/manage/[token]` | Cancel / reschedule | Client | FR-10 |
 | SCR-13 | Admin sign-in | `/admin/sign-in` | Magic-link request | Admin | FR-9 |
 | SCR-14 | Admin bookings & inquiries | `/admin/bookings`, `/admin/inquiries` | Manage bookings and leads | Admin | FR-9 |
@@ -81,8 +81,8 @@ Left: form (single column, labels above fields, helper text, privacy note: "Plea
 - **Step 2:** summary bar ("Tue, Mar 10 · 12:00–1:00 PM ET · Change") + form fields (02 §FR-7) + Turnstile widget (only when configured) + [Confirm booking]. The button shows a spinner and is disabled while submitting.
 - **States:** loading (skeleton calendar + 6 skeleton slots); empty day ("No times available this day — try another date"); no availability in the whole horizon ("No openings in the next 30 days. Contact us →"); slot-taken error (toast + inline banner, slots refresh, the taken slot turns gray, inputs kept); network error (retry button).
 
-### SCR-11 Booking confirmed
-Large check icon, "You're booked", the slot in client TZ with Pacific in parentheses, meeting link, [Add to calendar (.ics)] and [Google Calendar] link-out, "What to prepare" list tailored to the service, "Need to change it? Use the link in your email."
+### SCR-11 Booking requested
+Clock icon, "Request received", the requested slot in client TZ with Pacific in parentheses, "Gayatri will confirm your consultation shortly…" (the invite and meeting link arrive with the confirmation email), "What to prepare" list tailored to the service, "Need to change or withdraw the request? Use the link in your email."
 
 ### SCR-12 Manage booking
 Card with booking details + [Reschedule] [Cancel booking]. Reschedule opens the SCR-10 slot picker inline (current slot marked "Your current time"). Cancel opens a confirm dialog with an optional reason. Inside cutoff: buttons hidden, message + firm email. Cancelled bookings show a "Cancelled" badge + [Book a new time].

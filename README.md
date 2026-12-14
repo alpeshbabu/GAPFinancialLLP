@@ -39,6 +39,7 @@ E2E starts its own dev server on :3100 against `E2E_DATABASE_URL` (default `post
 
 ## Key design points
 - **One booking per slot** is enforced by the UNIQUE `Booking.activeSlotKey` (P2002 → 409 `SLOT_TAKEN`), proven by a 5-way concurrent e2e test.
+- **Approval flow:** a submitted booking is a `PENDING` request that holds its slot. The firm confirms or declines it from the alert email (token-gated `/book/review/{id}` page, `POST /api/bookings/{id}/decision`) or from the admin Requests tab. Confirming emails the client's confirmation (+ .ics) and sends the firm a `METHOD:REQUEST` invitation addressed to `BOOKING_NOTIFY_EMAILS`, so the slot lands on the firm's Google Calendar. Declining releases the slot and asks the client to pick another time. Nothing is decided automatically.
 - `lib/booking/slots.ts` is a pure slot engine (injected clock), tested across DST and US time zones.
 - Manage-booking tokens are HMAC-SHA256(secret, bookingId), stored only as SHA-256 hashes; this lets reminder emails re-derive the link.
 - Marketing pages are static (SSG); copy lives in `content/` (MDX + TS) and is validated by Zod at build time.

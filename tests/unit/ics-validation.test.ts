@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIcs } from "@/lib/ics";
-import { hashToken, manageTokenFor } from "@/lib/booking/tokens";
+import { decisionTokenFor, hashToken, manageTokenFor, verifyDecisionToken } from "@/lib/booking/tokens";
 import { bookingCreateSchema } from "@/lib/validation/booking";
 import { inquiryCreateSchema } from "@/lib/validation/inquiry";
 import { availabilityConfigSchema, blackoutCreateSchema } from "@/lib/validation/admin";
@@ -23,6 +23,16 @@ describe("ics", () => {
     expect(ics).toContain("METHOD:CANCEL");
     expect(ics).toContain("STATUS:CANCELLED");
   });
+
+  it("builds the firm's calendar invitation as METHOD:REQUEST with the firm address as attendee", () => {
+    const start = new Date("2027-03-10T17:00:00.000Z");
+    const ics = buildIcs({ uid: "bk_2", sequence: 0, start, end: start, title: "t", description: "d", method: "REQUEST", organizerEmail: "firm@example.com", attendees: [{ email: "owner@example.com" }] });
+    expect(ics).toContain("METHOD:REQUEST");
+    expect(ics).toContain("STATUS:CONFIRMED");
+    const unfolded = ics.replace(/\r\n[ \t]/g, ""); // RFC 5545 line folding
+    expect(unfolded).toMatch(/ATTENDEE[^\r\n]*mailto:owner@example.com/i);
+    expect(unfolded).toMatch(/ORGANIZER[^\r\n]*mailto:firm@example.com/i);
+  });
 });
 
 describe("manage tokens", () => {
@@ -34,6 +44,17 @@ describe("manage tokens", () => {
     expect(manageTokenFor("bk_b")).not.toBe(a);
     expect(hashToken(a)).toMatch(/^[0-9a-f]{64}$/);
     expect(hashToken(a)).not.toContain(a);
+  });
+
+  it("decision tokens are per booking, distinct from the manage token, and verified in constant time", () => {
+    process.env.MANAGE_TOKEN_SECRET = "unit-test-secret";
+    const t = decisionTokenFor("bk_a");
+    expect(t).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(t).not.toBe(manageTokenFor("bk_a"));
+    expect(verifyDecisionToken("bk_a", t)).toBe(true);
+    expect(verifyDecisionToken("bk_b", t)).toBe(false);
+    expect(verifyDecisionToken("bk_a", undefined)).toBe(false);
+    expect(verifyDecisionToken("bk_a", "short")).toBe(false);
   });
 });
 

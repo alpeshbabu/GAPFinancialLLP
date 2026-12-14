@@ -205,9 +205,11 @@ A time-zone selector defaults to the browser zone (`Intl.DateTimeFormat().resolv
 
 **Step 2 — Your details.** Name*, email*, phone, company, service interest* (preselected from `?service=`), optional annual revenue band and entity type, "What would you like to discuss?" (≤1000 chars), consent*, spam check (form-timing token; Turnstile optional). Submit → `POST /api/bookings`.
 
-**Slot generation (server).** For each date in [now + minNotice, now + horizon]: take the AvailabilityRule windows for that weekday (firm time zone), cut them into 60-minute slots aligned to the hour, remove slots overlapping a BlackoutPeriod (or, Phase 2, Google busy time), then mark a slot `booked` if a CONFIRMED booking has the same `slotStart`.
+**Slot generation (server).** For each date in [now + minNotice, now + horizon]: take the AvailabilityRule windows for that weekday (firm time zone), cut them into 60-minute slots aligned to the hour, remove slots overlapping a BlackoutPeriod (or, Phase 2, Google busy time), then mark a slot `booked` if an active (PENDING or CONFIRMED) booking has the same `slotStart`.
 
-**Single-booking guarantee.** `Booking.activeSlotKey` (the ISO UTC start) has a UNIQUE index and is set while status = CONFIRMED (null when cancelled). The insert runs in a transaction; a unique violation (Prisma `P2002`) becomes **409 SLOT_TAKEN**. The server also re-validates that the slot is still inside availability, notice and horizon at submit time.
+**Request → confirmation.** A submitted booking is stored as **PENDING**: it holds the slot immediately, but the firm must confirm it (FR-9) before the client gets the calendar invite and meeting link. The firm can also decline it, which releases the slot. Nothing happens automatically: a request stays PENDING until the firm acts.
+
+**Single-booking guarantee.** `Booking.activeSlotKey` (the ISO UTC start) has a UNIQUE index and is set while status is PENDING or CONFIRMED (null once declined or cancelled). The insert runs in a transaction; a unique violation (Prisma `P2002`) becomes **409 SLOT_TAKEN**. The server also re-validates that the slot is still inside availability, notice and horizon at submit time.
 
 **US-7.1** — As a prospect, I want to see open 1-hour consultation slots, so that I can pick a time that suits me.
 ```
@@ -233,7 +235,7 @@ Then that date is muted and shows "No availability"
 
 **US-7.2** — As a prospect, I want booked slots grayed out and unselectable, so that I only try times that are actually free.
 ```
-Given the Tuesday 10:00 Pacific slot has a CONFIRMED booking
+Given the Tuesday 10:00 Pacific slot has an active (PENDING or CONFIRMED) booking
 When I view Tuesday
 Then that slot is shown in gray with a strikethrough time and the label "Booked"
 And clicking it or pressing Enter on it does nothing
@@ -241,12 +243,12 @@ And a screen reader announces it as "10:00 AM, booked, unavailable"
 And no information about who booked it is present in the page or API response
 ```
 
-**US-7.3** — As a prospect, I want to book an open slot with my details, so that my consultation is confirmed immediately.
+**US-7.3** — As a prospect, I want to request an open slot with my details, so that the time is held for me while the firm confirms it.
 ```
 Given I selected an available slot and entered valid details
 When I submit the booking form
-Then a Booking is stored with status CONFIRMED for that slot
-And I am taken to /book/confirmed showing the date and time in my time zone, an "Add to calendar" (.ics) link and the meeting link
+Then a Booking is stored with status PENDING for that slot (activeSlotKey set)
+And I am taken to /book/requested showing the requested date and time in my time zone and that the firm will confirm it by email
 And that slot now appears as Booked to every other visitor
 ```
 ```
@@ -261,7 +263,7 @@ When both are processed
 Then exactly one succeeds with 201 and the other receives 409
 ```
 ```
-Given I already have 2 future CONFIRMED bookings under my email
+Given I already have 2 future active (PENDING or CONFIRMED) bookings under my email
 When I try to book a third
 Then the API responds 422 BOOKING_LIMIT and I see a message with a link to manage my existing bookings
 ```
@@ -281,29 +283,35 @@ Then it responds 422 SLOT_UNAVAILABLE and nothing is stored
 
 | Trigger | To | Content |
 |---|---|---|
-| Booking confirmed | Client | Date/time in client TZ (+ Pacific), meeting link, what to prepare (by service), manage link, .ics attachment |
-| Booking confirmed | Firm (`BOOKING_NOTIFY_EMAILS`) | All booking fields, link to admin booking |
+| Booking requested | Client | "Request received": date/time in client TZ (+ Pacific), manage link; no invite yet |
+| Booking requested | Firm (`BOOKING_NOTIFY_EMAILS`) | All booking fields, **Confirm** / **Decline** buttons (token-gated review page, no sign-in) and a link to the admin booking |
+| Booking confirmed (by the firm) | Client | Date/time in client TZ (+ Pacific), meeting link, what to prepare (by service), manage link, .ics attachment (METHOD:PUBLISH) |
+| Booking confirmed (by the firm) | Firm | Calendar invitation: .ics `METHOD:REQUEST` with each `BOOKING_NOTIFY_EMAILS` address as attendee, so the slot lands on the firm calendar (e.g. Google Workspace) |
+| Booking declined (by the firm) | Client | Apology + link to pick another time; the internal reason is not shown |
 | 24 h before start | Client | Reminder with meeting link + manage link |
 | Cancelled (by client or admin) | Client + Firm | Cancellation notice; client gets a rebook link |
-| Rescheduled | Client + Firm | Old → new time, updated .ics (same UID, SEQUENCE+1) |
+| Rescheduled | Client + Firm | Old → new time, updated .ics (same UID, SEQUENCE+1; firm copy METHOD:REQUEST). A PENDING request that is rescheduled stays PENDING and carries the review link again |
+| Cancelled after confirmation | Firm | .ics `METHOD:CANCEL` so the calendar entry is removed |
 
 **US-8.1** — As a client, I want a confirmation email with a calendar invite, so that I don't forget the meeting.
 ```
-Given my booking is confirmed
-When the confirmation is sent
+Given I requested a consultation
+Then I receive a "request received" email with a manage-booking link and no calendar invite
+When the firm confirms my request
 Then I receive an email showing the time in my time zone, the meeting link, a manage-booking link, and an .ics attachment whose DTSTART equals the booked slot in UTC
+And each BOOKING_NOTIFY_EMAILS address receives a calendar invitation (METHOD:REQUEST) addressed to them for that slot
 ```
 ```
 Given the email provider returns an error
 When the confirmation send fails
-Then the booking stays CONFIRMED, the failure is recorded on the booking (emailStatus = FAILED), one retry is attempted, and the admin bookings list shows a warning icon
+Then the booking keeps its status (PENDING or CONFIRMED), the failure is recorded on the booking (emailStatus = FAILED), one retry is attempted, and the admin bookings list shows a warning icon
 ```
 
-**US-8.2** — As the firm, I want to be notified of every new booking, so that I can prepare.
+**US-8.2** — As the firm, I want to be notified of every new request, so that I can confirm or decline it quickly.
 ```
-Given a booking is confirmed
+Given a booking is requested
 When notifications are sent
-Then each address in BOOKING_NOTIFY_EMAILS receives a notification with the client's details and service interest
+Then each address in BOOKING_NOTIFY_EMAILS receives a notification with the client's details, service interest and one-click Confirm / Decline links
 ```
 
 **US-8.3** — As a client, I want a reminder the day before, so that I show up.
@@ -318,7 +326,7 @@ And running the cron again does not send a second reminder
 
 ## FR-9 Admin console
 
-**Description.** `/admin` (noindex). Sign-in by magic link; only emails in `ADMIN_EMAILS` may sign in. Sections: **Bookings** (upcoming/past tabs, filter by status, search by name/email; row actions: view, cancel with reason, mark Completed / No-show), **Availability** (weekly windows per weekday in firm TZ, booking settings: min notice, horizon, max active per email, cancel cutoff), **Blackouts** (date or datetime ranges with a label, e.g. "Tax deadline week"), **Inquiries** (list, mark Responded/Archived).
+**Description.** `/admin` (noindex). Sign-in by magic link; only emails in `ADMIN_EMAILS` may sign in. Sections: **Bookings** (requests/upcoming/past/cancelled tabs with a pending-requests count, filter by status, search by name/email; row actions: view, confirm, decline with internal reason, cancel with reason, mark Completed / No-show), **Availability** (weekly windows per weekday in firm TZ, booking settings: min notice, horizon, max active per email, cancel cutoff), **Blackouts** (date or datetime ranges with a label, e.g. "Tax deadline week"), **Inquiries** (list, mark Responded/Archived).
 
 **US-9.1** — As an admin, I want to sign in securely, so that only the firm can see client details.
 ```
@@ -344,7 +352,22 @@ When I open /admin/bookings
 Then I see them sorted by start time (Pacific) with client name, email, service interest and status
 ```
 ```
-Given an upcoming CONFIRMED booking
+Given a PENDING consultation request
+When I confirm it (from the Requests tab or the Confirm link in the alert email)
+Then its status becomes CONFIRMED (confirmedAt set), activeSlotKey is unchanged, the client receives the confirmation email with the .ics invite, and the firm receives a METHOD:REQUEST invitation that blocks the slot on its calendar
+```
+```
+Given a PENDING consultation request
+When I decline it with the internal reason "Out of office"
+Then its status becomes DECLINED, activeSlotKey is cleared, the slot shows as available on /book, and the client receives an email asking them to pick another time (the reason is not shown)
+```
+```
+Given the review link in the alert email
+When it is opened with a wrong token, or a request is decided a second time
+Then the page responds 404 (wrong token) or the API responds 422 INVALID_STATE (already decided), and the booking is unchanged
+```
+```
+Given an upcoming PENDING or CONFIRMED booking
 When I cancel it with the reason "Conflict"
 Then its status becomes CANCELLED, activeSlotKey is cleared, the slot shows as available on /book, and the client receives a cancellation email with a rebook link
 ```
@@ -366,7 +389,7 @@ When a visitor views those dates
 Then no slots are offered on them
 ```
 ```
-Given an existing CONFIRMED booking falls inside a new blackout or outside new availability
+Given an existing PENDING or CONFIRMED booking falls inside a new blackout or outside new availability
 When I save the change
 Then the save succeeds, the booking is NOT cancelled automatically, and I see a warning listing the affected bookings
 ```
@@ -387,7 +410,7 @@ Then I see them newest first with a "New" badge, and I can mark each Responded o
 
 ## FR-10 Client cancel / reschedule
 
-**Description.** The confirmation and reminder emails contain `/book/manage/<token>`. The page shows booking details with "Reschedule" (opens the same slot picker, excluding the current slot) and "Cancel" (optional reason). Allowed until `cancelCutoffHours` (default 12) before start; after that the page shows the firm email instead. Tokens are hashed at rest; an unknown token returns 404.
+**Description.** The request-received, confirmation and reminder emails contain `/book/manage/<token>`. A PENDING request can be withdrawn (cancelled) or moved by the client the same way; moving it keeps it PENDING. The page shows booking details with "Reschedule" (opens the same slot picker, excluding the current slot) and "Cancel" (optional reason). Allowed until `cancelCutoffHours` (default 12) before start; after that the page shows the firm email instead. Tokens are hashed at rest; an unknown token returns 404.
 
 **US-10.1** — As a client, I want to cancel my consultation myself, so that the slot is freed.
 ```
@@ -422,7 +445,7 @@ Then I get 409 SLOT_TAKEN and my original booking is unchanged
 
 ## FR-11 Compliance, legal, SEO & analytics
 
-**Description.** Pages: `/privacy` (CCPA/CPRA: what is collected, why, retention of 24 months for leads, rights request email), `/terms`, `/disclaimer` (site content is general information; no CPA–client relationship until an engagement letter is signed; no tax outcome guarantees), `/accessibility`. Footer on every page: "© GAP Financial LLP · Certified Public Accountants · Licensed by the California Board of Accountancy" (exact text approved by the principal), plus links to the legal pages. SEO: metadata per page, `sitemap.xml` (marketing + published insights only), `robots.txt` disallowing `/admin` and `/book/manage`, JSON-LD. Analytics: Vercel Analytics + Speed Insights (cookieless); custom events `book_started`, `slot_selected`, `booking_confirmed`, `contact_submitted`.
+**Description.** Pages: `/privacy` (CCPA/CPRA: what is collected, why, retention of 24 months for leads, rights request email), `/terms`, `/disclaimer` (site content is general information; no CPA–client relationship until an engagement letter is signed; no tax outcome guarantees), `/accessibility`. Footer on every page: "© GAP Financial LLP · Certified Public Accountants · Licensed by the California Board of Accountancy" (exact text approved by the principal), plus links to the legal pages. SEO: metadata per page, `sitemap.xml` (marketing + published insights only), `robots.txt` disallowing `/admin` and `/book/manage`, JSON-LD. Analytics: Vercel Analytics + Speed Insights (cookieless); custom events `book_started`, `slot_selected`, `booking_requested`, `contact_submitted`.
 
 **US-11.1** — As a visitor, I want clear privacy and disclaimer information, so that I know how my data is used and what the site's content means.
 ```
@@ -445,7 +468,7 @@ Then it lists every service, industry, published insight and core page, and excl
 ```
 Given I complete a booking
 When the confirmation page loads
-Then a booking_confirmed analytics event is recorded with the service interest and no personal data
+Then a booking_requested analytics event is recorded with the service interest and no personal data
 ```
 
 ---

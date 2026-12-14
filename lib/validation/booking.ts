@@ -55,4 +55,11 @@ export const availabilityQuerySchema = z.object({
 });
 
 export const manageCancelSchema = z.object({ reason: z.string().trim().max(500).optional() });
+
+/** POST /api/bookings/{id}/decision — the firm confirms or declines a PENDING request via its review link. */
+export const decisionSchema = z.object({
+  token: z.string().min(43).max(64),
+  action: z.enum(["confirm", "decline"]),
+  reason: z.string().trim().max(500).optional(),
+});
 export const manageRescheduleSchema = z.object({ slotStart: slotStartField, clientTimezone: timeZoneField.optional() });

@@ -72,8 +72,8 @@ All timestamps are `timestamptz` and stored in UTC. Firm-local times (availabili
 |---|---|---|
 | id | String PK | |
 | slotStart / slotEnd | DateTime | UTC, slotEnd = slotStart + 60 min |
-| activeSlotKey | String? **UNIQUE** | ISO UTC of slotStart while CONFIRMED; NULL otherwise → enforces 1 active booking/slot |
-| status | enum BookingStatus | CONFIRMED · CANCELLED · COMPLETED · NO_SHOW |
+| activeSlotKey | String? **UNIQUE** | ISO UTC of slotStart while PENDING or CONFIRMED; NULL otherwise → enforces 1 active booking/slot |
+| status | enum BookingStatus | PENDING · CONFIRMED · DECLINED · CANCELLED · COMPLETED · NO_SHOW (new bookings start PENDING; `confirmedAt`/`declinedAt`/`declineReason` record the firm's decision) |
 | name, email | String | email stored lower-cased |
 | phone, company | String? | |
 | serviceInterest | enum ServiceSlug | 6 services + OTHER |
@@ -133,8 +133,9 @@ Full contract: [spec/openapi.yaml](spec/openapi.yaml). Every handler validates i
 1. Rate limit (IP, 5/min; Upstash, else the `RateLimitHit` table) → 429. Spam check: honeypot empty, `formToken` valid (signed, ≥ 3 s and ≤ 2 h old), Turnstile only when configured → else 400 CAPTCHA_FAILED.
 2. Zod-validate the body; `slotStart` must be an ISO UTC instant.
 3. Load settings, rules, blackouts; call `isSlotOffered(slotStart, …, now)` → else 422 SLOT_UNAVAILABLE.
-4. Count CONFIRMED future bookings for the email → ≥ max → 422 BOOKING_LIMIT.
-5. Generate the token; `prisma.booking.create({ activeSlotKey: slotStart.toISOString(), status: CONFIRMED, … })`. On P2002 for `activeSlotKey` → 409 SLOT_TAKEN.
+4. Count active (PENDING/CONFIRMED) future bookings for the email → ≥ max → 422 BOOKING_LIMIT.
+5. Generate the token; `prisma.booking.create({ activeSlotKey: slotStart.toISOString(), status: PENDING, … })`. On P2002 for `activeSlotKey` → 409 SLOT_TAKEN.
+6. The firm confirms (`status: CONFIRMED, confirmedAt`) or declines (`status: DECLINED, activeSlotKey: NULL`) via `PATCH /api/admin/bookings/{id}` or `POST /api/bookings/{id}/decision` with the HMAC review token from the alert email (`decisionTokenFor(id)`, verified by recomputation, never stored). Both are `updateMany where status = PENDING`, so a second decision is a 422 INVALID_STATE.
 6. Respond 201 `{ id, slotStart, slotEnd, manageUrl, icsUrl }`, then send emails via `after()` (Next.js post-response work) and record emailStatus.
 
 Cancel = `UPDATE status=CANCELLED, activeSlotKey=NULL`. Reschedule = one interactive transaction: set the old booking's `activeSlotKey=NULL`, then update `slotStart/slotEnd/activeSlotKey` to the new slot. A P2002 rolls back the whole transaction → 409, original unchanged.

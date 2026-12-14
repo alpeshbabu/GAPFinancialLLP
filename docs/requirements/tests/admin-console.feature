@@ -37,6 +37,36 @@ Feature: Admin console
     When I open "/admin/bookings"
     Then bookings are sorted by start time in Pacific time with name, email, service and status
 
+  Scenario: Admin confirms a consultation request             # US-9.2
+    Given I am signed in as an admin and a pending consultation request exists
+    Then the request is listed under Requests with status "Awaiting confirmation"
+    When I confirm the request
+    Then its status is "CONFIRMED" and the slot stays booked on "/book"
+    And the client receives a confirmation email with a calendar invite
+    And the firm receives a calendar invitation for the slot
+
+  Scenario: Admin declines a consultation request             # US-9.2
+    Given I am signed in as an admin and a pending consultation request exists
+    When I decline the request with reason "Out of office"
+    Then its status is "DECLINED", the slot is available on "/book" and the client is asked to pick another time
+
+  Scenario: Firm confirms from the alert email's review link  # US-9.2
+    Given a pending consultation request exists
+    When I open the review link from the alert email and confirm
+    Then its status is "CONFIRMED" and the slot stays booked on "/book"
+    And the client receives a confirmation email with a calendar invite
+
+  Scenario: Review link rejects a wrong token                 # US-9.2 (unhappy path)
+    Given a pending consultation request exists
+    When I open the review link with a wrong token
+    Then the review page responds 404 and the request is still "PENDING"
+
+  Scenario: A decided request cannot be decided again         # US-9.2 (unhappy path)
+    Given a pending consultation request exists
+    When I open the review link from the alert email and confirm
+    And the confirm link is opened a second time
+    Then the API responds 422 with code "INVALID_STATE" and the booking is still "CONFIRMED"
+
   Scenario: Admin cancels a booking and frees the slot        # US-9.2
     Given I am signed in as an admin and an upcoming confirmed booking exists
     When I cancel it with reason "Conflict"

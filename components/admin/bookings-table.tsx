@@ -12,11 +12,13 @@ import { ClientLinkButton } from "./client-link-button";
 import { formatDateShort, formatTime, timeZoneAbbr } from "@/lib/format";
 import { ENTITY_TYPE_LABELS, REVENUE_BAND_LABELS, type ServiceSlugEnum } from "@/lib/validation/common";
 
+export type AdminBookingStatus = "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+
 export type AdminBookingRow = {
   id: string;
   slotStart: string;
   slotEnd: string;
-  status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+  status: AdminBookingStatus;
   name: string;
   email: string;
   phone?: string;
@@ -29,11 +31,16 @@ export type AdminBookingRow = {
   emailStatus: "PENDING" | "SENT" | "FAILED";
   cancelReason?: string;
   cancelledBy?: string;
+  declineReason?: string;
+  confirmedAt?: string;
   createdAt: string;
 };
 
-const STATUS_TONE = { CONFIRMED: "green", CANCELLED: "gray", COMPLETED: "neutral", NO_SHOW: "warning" } as const;
-const STATUS_LABEL = { CONFIRMED: "Confirmed", CANCELLED: "Cancelled", COMPLETED: "Completed", NO_SHOW: "No-show" } as const;
+type Action = "confirm" | "decline" | "cancel" | "complete" | "no_show";
+type ReasonDialog = { kind: "cancel" | "decline"; booking: AdminBookingRow } | null;
+
+const STATUS_TONE = { PENDING: "warning", CONFIRMED: "green", DECLINED: "gray", CANCELLED: "gray", COMPLETED: "neutral", NO_SHOW: "warning" } as const;
+const STATUS_LABEL = { PENDING: "Awaiting confirmation", CONFIRMED: "Confirmed", DECLINED: "Declined", CANCELLED: "Cancelled", COMPLETED: "Completed", NO_SHOW: "No-show" } as const;
 
 export function BookingsTable({
   bookings,
@@ -50,13 +57,13 @@ export function BookingsTable({
 }) {
   const router = useRouter();
   const [detail, setDetail] = useState<AdminBookingRow | null>(() => bookings.find((b) => b.id === initialOpenId) ?? null);
-  const [cancelTarget, setCancelTarget] = useState<AdminBookingRow | null>(null);
+  const [reasonDialog, setReasonDialog] = useState<ReasonDialog>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
 
-  const act = async (b: AdminBookingRow, action: "cancel" | "complete" | "no_show", why?: string) => {
+  const act = async (b: AdminBookingRow, action: Action, why?: string) => {
     setBusy(b.id);
     const res = await fetch(`/api/admin/bookings/${b.id}`, {
       method: "PATCH",
@@ -65,12 +72,21 @@ export function BookingsTable({
     });
     setBusy(null);
     const body = await res.json().catch(() => null);
-    setMessage(res.ok ? `Booking for ${b.name} updated.` : (body?.error?.message ?? "Update failed."));
+    const done = { confirm: "confirmed", decline: "declined", cancel: "cancelled", complete: "marked completed", no_show: "marked no-show" }[action];
+    setMessage(res.ok ? `Booking for ${b.name} ${done}.` : (body?.error?.message ?? "Update failed."));
     setDetail(null);
     router.refresh();
   };
 
+  const openReason = (kind: "cancel" | "decline", b: AdminBookingRow) => {
+    setReason("");
+    setReasonDialog({ kind, booking: b });
+    setDetail(null);
+  };
+
   const when = (b: AdminBookingRow) => `${formatDateShort(new Date(b.slotStart), firmTimezone)} · ${formatTime(new Date(b.slotStart), firmTimezone)} ${timeZoneAbbr(firmTimezone, new Date(b.slotStart))}`;
+  const isPast = (b: AdminBookingRow) => new Date(b.slotStart).getTime() < now;
+  const isActive = (b: AdminBookingRow) => b.status === "PENDING" || b.status === "CONFIRMED";
 
   return (
     <>
@@ -107,60 +123,54 @@ export function BookingsTable({
             {bookings.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-10 text-center text-slate">
-                  No bookings here.
+                  {scope === "requests" ? "No requests waiting for confirmation." : "No bookings here."}
                 </td>
               </tr>
             )}
-            {bookings.map((b) => {
-              const isPast = new Date(b.slotStart).getTime() < now;
-              return (
-                <tr key={b.id} className="cursor-pointer hover:bg-sand/40" onClick={() => setDetail(b)} data-booking-id={b.id}>
-                  <td className="tabular whitespace-nowrap px-4 py-3 font-medium">{when(b)}</td>
-                  <td className="px-4 py-3">{b.name}</td>
-                  <td className="px-4 py-3">{b.email}</td>
-                  <td className="px-4 py-3">{serviceLabel(b.serviceInterest)}</td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-2">
-                      <Badge tone={STATUS_TONE[b.status]}>{STATUS_LABEL[b.status]}</Badge>
-                      {b.emailStatus === "FAILED" && (
-                        <span title="Confirmation email failed to send" data-testid="email-failed">
-                          <AlertTriangle className="size-4 text-warning" aria-hidden />
-                          <span className="sr-only">Confirmation email failed</span>
-                        </span>
-                      )}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenu.Root>
-                      <DropdownMenu.Trigger className="inline-flex size-9 items-center justify-center rounded-md hover:bg-sand" aria-label={`Actions for ${b.name}`}>
-                        {busy === b.id ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MoreHorizontal className="size-4" aria-hidden />}
-                      </DropdownMenu.Trigger>
-                      <DropdownMenu.Portal>
-                        <DropdownMenu.Content align="end" className="z-50 min-w-44 rounded-lg border border-line bg-white p-1 text-sm shadow-lg">
-                          <MenuItem onSelect={() => setDetail(b)}>View</MenuItem>
-                          {b.status === "CONFIRMED" && !isPast && (
-                            <MenuItem
-                              onSelect={() => {
-                                setReason("");
-                                setCancelTarget(b);
-                              }}
-                            >
-                              Cancel…
-                            </MenuItem>
-                          )}
-                          {b.status === "CONFIRMED" && isPast && (
-                            <>
-                              <MenuItem onSelect={() => act(b, "complete")}>Mark completed</MenuItem>
-                              <MenuItem onSelect={() => act(b, "no_show")}>Mark no-show</MenuItem>
-                            </>
-                          )}
-                        </DropdownMenu.Content>
-                      </DropdownMenu.Portal>
-                    </DropdownMenu.Root>
-                  </td>
-                </tr>
-              );
-            })}
+            {bookings.map((b) => (
+              <tr key={b.id} className="cursor-pointer hover:bg-sand/40" onClick={() => setDetail(b)} data-booking-id={b.id}>
+                <td className="tabular whitespace-nowrap px-4 py-3 font-medium">{when(b)}</td>
+                <td className="px-4 py-3">{b.name}</td>
+                <td className="px-4 py-3">{b.email}</td>
+                <td className="px-4 py-3">{serviceLabel(b.serviceInterest)}</td>
+                <td className="px-4 py-3">
+                  <span className="inline-flex items-center gap-2">
+                    <Badge tone={STATUS_TONE[b.status]}>{STATUS_LABEL[b.status]}</Badge>
+                    {b.emailStatus === "FAILED" && (
+                      <span title="The last email to the client failed to send" data-testid="email-failed">
+                        <AlertTriangle className="size-4 text-warning" aria-hidden />
+                        <span className="sr-only">Client email failed</span>
+                      </span>
+                    )}
+                  </span>
+                </td>
+                <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger className="inline-flex size-9 items-center justify-center rounded-md hover:bg-sand" aria-label={`Actions for ${b.name}`}>
+                      {busy === b.id ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MoreHorizontal className="size-4" aria-hidden />}
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content align="end" className="z-50 min-w-44 rounded-lg border border-line bg-white p-1 text-sm shadow-lg">
+                        <MenuItem onSelect={() => setDetail(b)}>View</MenuItem>
+                        {b.status === "PENDING" && (
+                          <>
+                            <MenuItem onSelect={() => act(b, "confirm")}>Confirm</MenuItem>
+                            <MenuItem onSelect={() => openReason("decline", b)}>Decline…</MenuItem>
+                          </>
+                        )}
+                        {isActive(b) && !isPast(b) && <MenuItem onSelect={() => openReason("cancel", b)}>Cancel…</MenuItem>}
+                        {b.status === "CONFIRMED" && isPast(b) && (
+                          <>
+                            <MenuItem onSelect={() => act(b, "complete")}>Mark completed</MenuItem>
+                            <MenuItem onSelect={() => act(b, "no_show")}>Mark no-show</MenuItem>
+                          </>
+                        )}
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -184,10 +194,12 @@ export function BookingsTable({
                   ["Revenue band", detail.revenueBand && REVENUE_BAND_LABELS[detail.revenueBand]],
                   ["Entity type", detail.entityType && ENTITY_TYPE_LABELS[detail.entityType]],
                   ["Message", detail.message],
-                  ["Confirmation email", detail.emailStatus],
+                  ["Client email", detail.emailStatus],
+                  ["Confirmed", detail.confirmedAt && new Date(detail.confirmedAt).toLocaleString("en-US", { timeZone: firmTimezone })],
+                  ["Decline reason", detail.declineReason],
                   ["Cancelled by", detail.cancelledBy],
                   ["Cancel reason", detail.cancelReason],
-                  ["Booked", new Date(detail.createdAt).toLocaleString("en-US", { timeZone: firmTimezone })],
+                  ["Requested", new Date(detail.createdAt).toLocaleString("en-US", { timeZone: firmTimezone })],
                 ] as [string, string | undefined][]
               )
                 .filter(([, v]) => v)
@@ -198,44 +210,55 @@ export function BookingsTable({
                   </div>
                 ))}
             </dl>
-            {detail.status === "CONFIRMED" && new Date(detail.slotStart).getTime() > now && (
-              <Button
-                variant="danger"
-                className="mt-6"
-                onClick={() => {
-                  setReason("");
-                  setCancelTarget(detail);
-                  setDetail(null);
-                }}
-              >
-                Cancel booking…
-              </Button>
-            )}
+            <div className="mt-6 flex flex-wrap gap-2">
+              {detail.status === "PENDING" && (
+                <>
+                  <Button onClick={() => act(detail, "confirm")} disabled={busy === detail.id}>
+                    Confirm request
+                  </Button>
+                  <Button variant="outline" onClick={() => openReason("decline", detail)}>
+                    Decline…
+                  </Button>
+                </>
+              )}
+              {isActive(detail) && !isPast(detail) && (
+                <Button variant="danger" onClick={() => openReason("cancel", detail)}>
+                  Cancel booking…
+                </Button>
+              )}
+            </div>
           </SheetContent>
         )}
       </Dialog>
 
-      <Dialog open={!!cancelTarget} onOpenChange={(o) => !o && setCancelTarget(null)}>
-        {cancelTarget && (
-          <DialogContent title={`Cancel ${cancelTarget.name}'s consultation?`} description="The client will get a cancellation email with a link to rebook, and the slot reopens.">
-            <label htmlFor="admin-cancel-reason" className="block text-sm font-medium">
+      <Dialog open={!!reasonDialog} onOpenChange={(o) => !o && setReasonDialog(null)}>
+        {reasonDialog && (
+          <DialogContent
+            title={reasonDialog.kind === "decline" ? `Decline ${reasonDialog.booking.name}'s request?` : `Cancel ${reasonDialog.booking.name}'s consultation?`}
+            description={
+              reasonDialog.kind === "decline"
+                ? "The client will get an email asking them to pick another time, and the slot reopens."
+                : "The client will get a cancellation email with a link to rebook, and the slot reopens."
+            }
+          >
+            <label htmlFor="admin-reason" className="block text-sm font-medium">
               Reason <span className="font-normal text-slate">(optional, internal)</span>
             </label>
-            <Textarea id="admin-cancel-reason" className="mt-1.5" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Textarea id="admin-reason" className="mt-1.5" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
             <div className="mt-5 flex justify-end gap-2">
               <DialogClose asChild>
                 <Button variant="ghost">Keep</Button>
               </DialogClose>
               <Button
                 variant="danger"
-                disabled={busy === cancelTarget.id}
+                disabled={busy === reasonDialog.booking.id}
                 onClick={async () => {
-                  const t = cancelTarget;
-                  setCancelTarget(null);
-                  await act(t, "cancel", reason);
+                  const { kind, booking } = reasonDialog;
+                  setReasonDialog(null);
+                  await act(booking, kind, reason);
                 }}
               >
-                Cancel booking
+                {reasonDialog.kind === "decline" ? "Decline request" : "Cancel booking"}
               </Button>
             </div>
           </DialogContent>

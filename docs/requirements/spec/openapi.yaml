@@ -93,7 +93,8 @@ components:
       enum: [SOLE_PROP, LLC, S_CORP, C_CORP, PARTNERSHIP, NONPROFIT, NOT_FORMED, INDIVIDUAL]
     BookingStatus:
       type: string
-      enum: [CONFIRMED, CANCELLED, COMPLETED, NO_SHOW]
+      description: PENDING = client request awaiting the firm (holds the slot); DECLINED = firm declined (slot released)
+      enum: [PENDING, CONFIRMED, DECLINED, CANCELLED, COMPLETED, NO_SHOW]
     EmailStatus:
       type: string
       enum: [PENDING, SENT, FAILED]
@@ -161,7 +162,7 @@ components:
         name: { type: string }
         serviceInterest: { $ref: '#/components/schemas/ServiceSlug' }
         meetingUrl: { type: string, format: uri }
-        canModify: { type: boolean, description: 'false when inside cancel cutoff or not CONFIRMED' }
+        canModify: { type: boolean, description: 'false when inside cancel cutoff or not PENDING/CONFIRMED' }
 
     AdminBooking:
       allOf:
@@ -300,7 +301,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/BookingCreate' } } }
       responses:
         '201':
-          description: Booked
+          description: Request stored as PENDING (the slot is held until the firm confirms or declines)
           content: { application/json: { schema: { $ref: '#/components/schemas/BookingCreated' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -319,6 +320,38 @@ paths:
           description: iCalendar file
           content: { text/calendar: { schema: { type: string } } }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/bookings/{id}/decision:
+    post:
+      tags: [Bookings]
+      summary: Firm confirms or declines a PENDING request (one-click review link, no session)
+      description: The token is HMAC(secret, "decide:" + id), embedded in the firm alert email. A wrong token is indistinguishable from an unknown booking (404).
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, action]
+              properties:
+                token: { type: string }
+                action: { type: string, enum: [confirm, decline] }
+                reason: { type: string, maxLength: 500, description: 'Internal decline reason; never shown to the client' }
+      responses:
+        '200':
+          description: Decided; emails are sent after the response
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string }
+                  status: { $ref: '#/components/schemas/BookingStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 
   /api/bookings/manage/{token}:
     get:
@@ -392,7 +425,7 @@ paths:
       summary: List bookings
       security: [ { adminSession: [] } ]
       parameters:
-        - { name: scope, in: query, schema: { type: string, enum: [upcoming, past, cancelled], default: upcoming } }
+        - { name: scope, in: query, schema: { type: string, enum: [requests, upcoming, past, cancelled], default: upcoming }, description: 'requests = PENDING; upcoming = PENDING/CONFIRMED future; cancelled includes DECLINED' }
         - { name: status, in: query, schema: { $ref: '#/components/schemas/BookingStatus' } }
         - { name: q, in: query, schema: { type: string }, description: 'Search name/email' }
       responses:
@@ -406,7 +439,7 @@ paths:
   /api/admin/bookings/{id}:
     patch:
       tags: [Admin]
-      summary: Cancel / complete / no-show a booking
+      summary: Confirm / decline a request, or cancel / complete / no-show a booking
       security: [ { adminSession: [] } ]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody:
@@ -417,7 +450,7 @@ paths:
               type: object
               required: [action]
               properties:
-                action: { type: string, enum: [cancel, complete, no_show] }
+                action: { type: string, enum: [confirm, decline, cancel, complete, no_show] }
                 reason: { type: string, maxLength: 500 }
       responses:
         '200':

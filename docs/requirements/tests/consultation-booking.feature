@@ -1,6 +1,7 @@
 @FR-7
 Feature: Consultation booking calendar
   1-hour slots; booked slots grayed out and unselectable; one booking per slot.
+  A booking starts as a PENDING request that holds the slot until the firm confirms or declines it (FR-9).
 
   Background:
     Given the firm time zone is "America/Los_Angeles"
@@ -38,11 +39,11 @@ Feature: Consultation booking calendar
     And it is announced as "10:00 AM, booked, unavailable"
     And neither the page nor the availability API response contains the booker's details
 
-  Scenario: Successful booking                                # US-7.3
+  Scenario: Successful booking request                        # US-7.3
     Given I selected an available slot and entered valid details
     When I confirm the booking
-    Then a booking is stored with status "CONFIRMED" for that slot
-    And I am on "/book/confirmed" showing the time in my time zone, an add-to-calendar link and the meeting link
+    Then a booking is stored with status "PENDING" for that slot
+    And I am on "/book/requested" showing the requested time in my time zone and that the firm will confirm it
     And other visitors see that slot as "Booked"
 
   Scenario: Slot taken between page load and submit           # US-7.3 (unhappy path)
@@ -57,10 +58,10 @@ Feature: Consultation booking calendar
     Given the Tuesday 11:00 Pacific slot is available
     When 5 booking requests for that slot are sent in parallel
     Then exactly 1 response is 201 and 4 responses are 409
-    And exactly 1 confirmed booking exists for that slot
+    And exactly 1 active booking exists for that slot
 
   Scenario: Per-email active booking limit                    # US-7.3 (unhappy path)
-    Given "pat@example.com" has 2 future confirmed bookings
+    Given "pat@example.com" has 2 future active bookings
     When "pat@example.com" tries to book another slot
     Then the API responds 422 with code "BOOKING_LIMIT"
 

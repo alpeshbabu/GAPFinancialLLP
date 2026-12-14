@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /** Server signing secret shared by manage tokens and form-timing tokens (lib/form-token.ts). */
 export function signingSecret(): string {
@@ -25,6 +25,21 @@ export function manageTokenFor(bookingId: string): string {
 /** SHA-256 hex of the token — the only form stored in the DB. */
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+/**
+ * Decision token for the firm's review link (confirm / decline a PENDING request without signing
+ * in): HMAC-SHA256(secret, "decide:" + bookingId). Verified by recomputation, never stored.
+ */
+export function decisionTokenFor(bookingId: string): string {
+  return createHmac("sha256", secret()).update(`decide:${bookingId}`).digest("base64url");
+}
+
+export function verifyDecisionToken(bookingId: string, token: string | undefined): boolean {
+  if (!token) return false;
+  const expected = Buffer.from(decisionTokenFor(bookingId));
+  const given = Buffer.from(token);
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 export function hashIp(ip: string): string {

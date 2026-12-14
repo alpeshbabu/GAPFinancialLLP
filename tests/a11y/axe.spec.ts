@@ -14,7 +14,7 @@ const ROUTES = [
   "/insights/llc-vs-s-corp",
   "/contact",
   "/book",
-  "/book/confirmed",
+  "/book/requested",
   "/privacy",
   "/terms",
   "/disclaimer",

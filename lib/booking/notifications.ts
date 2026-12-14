@@ -3,9 +3,12 @@ import { createElement } from "react";
 import {
   BookingCancelledEmail,
   BookingConfirmationEmail,
+  BookingDeclinedEmail,
   BookingReminderEmail,
+  BookingRequestedEmail,
   BookingRescheduledEmail,
   FirmBookingNoticeEmail,
+  FirmBookingRequestEmail,
   type BookingEmailData,
   type FirmBookingData,
 } from "@/emails/booking-emails";
@@ -14,9 +17,9 @@ import { siteUrl } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { firmRecipients, sendEmail } from "@/lib/email";
 import type { Booking, BookingSettings } from "@/lib/generated/prisma/client";
-import { buildIcs } from "@/lib/ics";
+import { buildIcs, type IcsMethod } from "@/lib/ics";
 import { ENTITY_TYPE_LABELS, REVENUE_BAND_LABELS } from "@/lib/validation/common";
-import { getSettings, icsSequence, manageUrl, meetingUrlFor } from "./service";
+import { ACTIVE_STATUSES, getSettings, icsSequence, manageUrl, meetingUrlFor, reviewUrl } from "./service";
 
 function log(event: string, bookingId: string, extra: Record<string, unknown> = {}) {
   // Booking ids only — never PII (CLAUDE.md §3.7).
@@ -50,10 +53,15 @@ function firmData(b: Booking, s: BookingSettings): FirmBookingData {
   };
 }
 
-function ics(b: Booking, s: BookingSettings, cancelled = false) {
+function rebookUrl(b: Booking): string {
+  return `${siteUrl()}/book?service=${b.serviceInterest.toLowerCase().replace(/_/g, "-")}`;
+}
+
+function ics(b: Booking, s: BookingSettings, opts: { method?: IcsMethod; attendees?: { email: string }[] } = {}) {
+  const method = opts.method ?? "PUBLISH";
   return {
     filename: "gap-financial-consultation.ics",
-    contentType: "text/calendar; charset=utf-8",
+    contentType: `text/calendar; method=${method}; charset=utf-8`,
     content: buildIcs({
       uid: b.id,
       sequence: icsSequence(b),
@@ -63,14 +71,50 @@ function ics(b: Booking, s: BookingSettings, cancelled = false) {
       description: `Consultation about ${serviceLabel(b.serviceInterest)}. Manage: ${manageUrl(b.id)}`,
       meetingUrl: meetingUrlFor(s),
       organizerEmail: firm.email,
-      cancelled,
+      cancelled: method === "CANCEL",
+      method,
+      attendees: opts.attendees,
     }),
   };
 }
 
-/** Confirmation to client (+ .ics) and notice to firm. Records emailStatus from the client email. */
-export async function sendBookingCreated(bookingId: string): Promise<void> {
-  const [b, s] = await Promise.all([prisma.booking.findUnique({ where: { id: bookingId } }), getSettings()]);
+/** The firm's copy: a REQUEST (or CANCEL) addressed to BOOKING_NOTIFY_EMAILS, so it lands on their calendar. */
+function firmInvite(b: Booking, s: BookingSettings, cancel = false) {
+  return ics(b, s, { method: cancel ? "CANCEL" : "REQUEST", attendees: firmRecipients().map((email) => ({ email })) });
+}
+
+async function load(bookingId: string): Promise<[Booking | null, BookingSettings]> {
+  return Promise.all([prisma.booking.findUnique({ where: { id: bookingId } }), getSettings()]);
+}
+
+async function recordClientEmail(b: Booking, ok: boolean, event: string, attempts?: number) {
+  await prisma.booking.update({ where: { id: b.id }, data: { emailStatus: ok ? "SENT" : "FAILED" } });
+  log(ok ? `${event}_sent` : `${event}_failed`, b.id, { attempts });
+}
+
+/** New PENDING request: "request received" to the client, review link (confirm / decline) to the firm. */
+export async function sendBookingRequested(bookingId: string): Promise<void> {
+  const [b, s] = await load(bookingId);
+  if (!b) return;
+  const client = await sendEmail({
+    to: [b.email],
+    subject: "We received your consultation request",
+    react: createElement(BookingRequestedEmail, { b: emailData(b, s) }),
+    tag: "booking-requested",
+  });
+  await recordClientEmail(b, client.ok, "booking_request_email", client.attempts);
+
+  await sendEmail({
+    to: firmRecipients(),
+    subject: `New consultation request: ${serviceLabel(b.serviceInterest)}`,
+    react: createElement(FirmBookingRequestEmail, { b: firmData(b, s), reviewUrl: reviewUrl(b.id) }),
+    tag: "firm-booking-request",
+  });
+}
+
+/** Firm confirmed: confirmation (+ .ics) to the client, calendar invitation to the firm. */
+export async function sendBookingConfirmed(bookingId: string): Promise<void> {
+  const [b, s] = await load(bookingId);
   if (!b) return;
   const client = await sendEmail({
     to: [b.email],
@@ -79,50 +123,67 @@ export async function sendBookingCreated(bookingId: string): Promise<void> {
     attachments: [ics(b, s)],
     tag: "booking-confirmation",
   });
-  await prisma.booking.update({ where: { id: b.id }, data: { emailStatus: client.ok ? "SENT" : "FAILED" } });
-  log(client.ok ? "booking_email_sent" : "booking_email_failed", b.id, { attempts: client.attempts });
+  await recordClientEmail(b, client.ok, "booking_email", client.attempts);
 
   await sendEmail({
     to: firmRecipients(),
-    subject: `New consultation: ${serviceLabel(b.serviceInterest)}`,
-    react: createElement(FirmBookingNoticeEmail, { b: firmData(b, s), kind: "new" }),
-    tag: "firm-booking-notice",
+    subject: `Consultation confirmed: ${b.name} — ${serviceLabel(b.serviceInterest)}`,
+    react: createElement(FirmBookingNoticeEmail, { b: firmData(b, s), kind: "confirmed" }),
+    attachments: [firmInvite(b, s)],
+    tag: "firm-booking-confirmed",
   });
 }
 
+/** Firm declined: the client is asked to pick another time. */
+export async function sendBookingDeclined(bookingId: string): Promise<void> {
+  const [b, s] = await load(bookingId);
+  if (!b) return;
+  const client = await sendEmail({
+    to: [b.email],
+    subject: "About your consultation request",
+    react: createElement(BookingDeclinedEmail, { b: emailData(b, s), rebookUrl: rebookUrl(b) }),
+    tag: "booking-declined",
+  });
+  await recordClientEmail(b, client.ok, "booking_declined_email", client.attempts);
+}
+
 export async function sendBookingCancelled(bookingId: string, byFirm: boolean): Promise<void> {
-  const [b, s] = await Promise.all([prisma.booking.findUnique({ where: { id: bookingId } }), getSettings()]);
+  const [b, s] = await load(bookingId);
   if (!b) return;
   await sendEmail({
     to: [b.email],
     subject: "Your consultation was cancelled",
-    react: createElement(BookingCancelledEmail, { b: emailData(b, s), rebookUrl: `${siteUrl()}/book?service=${b.serviceInterest.toLowerCase().replace(/_/g, "-")}`, byFirm }),
-    attachments: [ics(b, s, true)],
+    react: createElement(BookingCancelledEmail, { b: emailData(b, s), rebookUrl: rebookUrl(b), byFirm }),
+    attachments: b.confirmedAt ? [ics(b, s, { method: "CANCEL" })] : undefined,
     tag: "booking-cancelled",
   });
   await sendEmail({
     to: firmRecipients(),
     subject: `Consultation cancelled (${byFirm ? "by firm" : "by client"})`,
     react: createElement(FirmBookingNoticeEmail, { b: firmData(b, s), kind: "cancelled" }),
+    // Only a confirmed booking was ever on the firm calendar.
+    attachments: b.confirmedAt ? [firmInvite(b, s, true)] : undefined,
     tag: "firm-booking-cancelled",
   });
   log("booking_cancel_emails", b.id);
 }
 
 export async function sendBookingRescheduled(bookingId: string, previous: { slotStart: Date; slotEnd: Date }): Promise<void> {
-  const [b, s] = await Promise.all([prisma.booking.findUnique({ where: { id: bookingId } }), getSettings()]);
+  const [b, s] = await load(bookingId);
   if (!b) return;
+  const confirmed = b.status === "CONFIRMED";
   await sendEmail({
     to: [b.email],
-    subject: "Your consultation has a new time",
-    react: createElement(BookingRescheduledEmail, { b: emailData(b, s), previousStart: previous.slotStart, previousEnd: previous.slotEnd }),
-    attachments: [ics(b, s)],
+    subject: confirmed ? "Your consultation has a new time" : "Your consultation request has a new time",
+    react: createElement(BookingRescheduledEmail, { b: emailData(b, s), previousStart: previous.slotStart, previousEnd: previous.slotEnd, pending: !confirmed }),
+    attachments: confirmed ? [ics(b, s)] : undefined,
     tag: "booking-rescheduled",
   });
   await sendEmail({
     to: firmRecipients(),
-    subject: "Consultation rescheduled",
-    react: createElement(FirmBookingNoticeEmail, { b: firmData(b, s), kind: "rescheduled", previousStart: previous.slotStart }),
+    subject: confirmed ? "Consultation rescheduled" : "Consultation request rescheduled",
+    react: createElement(FirmBookingNoticeEmail, { b: firmData(b, s), kind: "rescheduled", previousStart: previous.slotStart, reviewUrl: confirmed ? undefined : reviewUrl(b.id) }),
+    attachments: confirmed ? [firmInvite(b, s)] : undefined,
     tag: "firm-booking-rescheduled",
   });
   log("booking_reschedule_emails", b.id);
@@ -131,7 +192,7 @@ export async function sendBookingRescheduled(bookingId: string, previous: { slot
 /**
  * Cron: send reminders for CONFIRMED bookings starting within `windowHours` (default 25h, i.e. the
  * 23–25h band for an hourly cron; set REMINDER_WINDOW_HOURS=36 for a daily Hobby cron, R-12),
- * and retry FAILED confirmation emails. Idempotent via reminderSentAt.
+ * and retry FAILED client emails. Idempotent via reminderSentAt.
  */
 export async function runReminders(now: Date): Promise<{ remindersSent: number; retried: number }> {
   const windowHours = Number(process.env.REMINDER_WINDOW_HOURS ?? 25);
@@ -159,17 +220,19 @@ export async function runReminders(now: Date): Promise<{ remindersSent: number; 
     log(r.ok ? "reminder_sent" : "reminder_failed", b.id);
   }
 
+  // Retry the last client email that failed: the confirmation for CONFIRMED, "request received" for PENDING.
   const failed = await prisma.booking.findMany({
-    where: { status: "CONFIRMED", emailStatus: "FAILED", slotStart: { gt: now } },
+    where: { status: { in: ACTIVE_STATUSES }, emailStatus: "FAILED", slotStart: { gt: now } },
   });
   let retried = 0;
   for (const b of failed) {
+    const confirmed = b.status === "CONFIRMED";
     const r = await sendEmail({
       to: [b.email],
-      subject: "Your free consultation is confirmed",
-      react: createElement(BookingConfirmationEmail, { b: emailData(b, s) }),
-      attachments: [ics(b, s)],
-      tag: "booking-confirmation-retry",
+      subject: confirmed ? "Your free consultation is confirmed" : "We received your consultation request",
+      react: confirmed ? createElement(BookingConfirmationEmail, { b: emailData(b, s) }) : createElement(BookingRequestedEmail, { b: emailData(b, s) }),
+      attachments: confirmed ? [ics(b, s)] : undefined,
+      tag: confirmed ? "booking-confirmation-retry" : "booking-requested-retry",
     });
     retried++;
     if (r.ok) await prisma.booking.update({ where: { id: b.id }, data: { emailStatus: "SENT" } });

@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { apiError, clientIp, readJson, validationError } from "@/lib/api";
 import { createBooking, icsUrl, manageUrl } from "@/lib/booking/service";
-import { sendBookingCreated } from "@/lib/booking/notifications";
+import { sendBookingRequested } from "@/lib/booking/notifications";
 import { BOT_CHECK_MESSAGES, botCheck } from "@/lib/bot-check";
 import { rateLimit } from "@/lib/rate-limit";
 import { bookingCreateSchema } from "@/lib/validation/booking";
@@ -40,13 +40,14 @@ export async function POST(req: Request) {
   }
 
   const { booking, meetingUrl } = result;
-  console.log(JSON.stringify({ level: "info", event: "booking_created", bookingId: booking.id }));
-  // 6. Respond, then send emails after the response.
-  after(() => sendBookingCreated(booking.id));
+  console.log(JSON.stringify({ level: "info", event: "booking_requested", bookingId: booking.id }));
+  // 6. Respond, then send emails after the response ("request received" + firm review link).
+  after(() => sendBookingRequested(booking.id));
 
   return NextResponse.json(
     {
       id: booking.id,
+      status: booking.status,
       slotStart: booking.slotStart.toISOString(),
       slotEnd: booking.slotEnd.toISOString(),
       ...(meetingUrl ? { meetingUrl } : {}),

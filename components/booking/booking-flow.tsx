@@ -131,7 +131,7 @@ export function BookingFlow({
       } catch {
         /* storage unavailable — the confirmation page falls back to generic copy */
       }
-      router.push("/book/confirmed");
+      router.push("/book/requested");
       return;
     }
 

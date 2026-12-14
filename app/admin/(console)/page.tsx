@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CalendarDays, Inbox, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, Clock, Inbox, Users } from "lucide-react";
 import { EmptyState, PageHeader, Panel } from "@/components/admin/page-header";
 import { Badge } from "@/components/ui/badge";
 import { serviceLabel } from "@/content/site";
@@ -18,12 +18,12 @@ export default async function AdminOverviewPage() {
   const scope = clientScope(admin);
   const [settings, upcoming, upcomingCount, newInquiries, latestInquiries, clientCounts, failedEmails, activity] = await Promise.all([
     getSettings(),
-    prisma.booking.findMany({ where: { status: "CONFIRMED", slotStart: { gte: now, lt: weekOut } }, orderBy: { slotStart: "asc" }, take: 8 }),
-    prisma.booking.count({ where: { status: "CONFIRMED", slotStart: { gte: now } } }),
+    prisma.booking.findMany({ where: { status: { in: ["PENDING", "CONFIRMED"] }, slotStart: { gte: now, lt: weekOut } }, orderBy: { slotStart: "asc" }, take: 8 }),
+    prisma.booking.count({ where: { status: { in: ["PENDING", "CONFIRMED"] }, slotStart: { gte: now } } }),
     prisma.inquiry.count({ where: { status: "NEW" } }),
     prisma.inquiry.findMany({ where: { status: "NEW" }, orderBy: { createdAt: "desc" }, take: 5 }),
     prisma.client.groupBy({ by: ["status"], where: scope, _count: true }),
-    prisma.booking.count({ where: { emailStatus: "FAILED", status: "CONFIRMED", slotStart: { gte: now } } }),
+    prisma.booking.count({ where: { emailStatus: "FAILED", status: { in: ["PENDING", "CONFIRMED"] }, slotStart: { gte: now } } }),
     prisma.clientActivity.findMany({
       where: { client: scope },
       orderBy: { occurredAt: "desc" },
@@ -34,8 +34,10 @@ export default async function AdminOverviewPage() {
   const tz = settings.timezone;
   const count = (s: string) => clientCounts.find((c) => c.status === s)?._count ?? 0;
   const linked = await clientIdsByEmail(upcoming.map((b) => b.email));
+  const pendingCount = await prisma.booking.count({ where: { status: "PENDING" } });
 
   const stats = [
+    { label: "Awaiting confirmation", value: pendingCount, href: "/admin/bookings?scope=requests", Icon: Clock },
     { label: "Upcoming appointments", value: upcomingCount, href: "/admin/bookings", Icon: CalendarDays },
     { label: "New inquiries", value: newInquiries, href: "/admin/inquiries", Icon: Inbox },
     { label: isOwner(admin) ? "Active clients" : "My active clients", value: count("ACTIVE"), href: "/admin/clients?status=ACTIVE", Icon: Users },
@@ -46,10 +48,18 @@ export default async function AdminOverviewPage() {
     <div className="space-y-8">
       <PageHeader title={`Good to see you, ${admin.name.split(" ")[0]}`} description="Here's what needs attention across appointments, inquiries and clients." />
 
+      {pendingCount > 0 && (
+        <Link href="/admin/bookings?scope=requests" className="flex items-center gap-3 rounded-[12px] border border-warning/40 bg-warning-tint p-4 text-sm text-ink" data-testid="pending-banner">
+          <Clock className="size-5 text-warning" aria-hidden />
+          {pendingCount} consultation {pendingCount === 1 ? "request is" : "requests are"} waiting for your confirmation.
+          <ArrowRight className="ml-auto size-4" aria-hidden />
+        </Link>
+      )}
+
       {failedEmails > 0 && (
         <Link href="/admin/communications?tab=delivery" className="flex items-center gap-3 rounded-[12px] border border-warning/40 bg-warning-tint p-4 text-sm text-ink">
           <AlertTriangle className="size-5 text-warning" aria-hidden />
-          {failedEmails} upcoming {failedEmails === 1 ? "booking has" : "bookings have"} a failed confirmation email. Contact the client directly.
+          {failedEmails} upcoming {failedEmails === 1 ? "booking has" : "bookings have"} a failed client email. Contact the client directly.
           <ArrowRight className="ml-auto size-4" aria-hidden />
         </Link>
       )}

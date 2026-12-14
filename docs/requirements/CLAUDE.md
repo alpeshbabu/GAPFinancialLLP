@@ -38,7 +38,7 @@ Next.js 16 App Router · React 19 · TypeScript strict · Tailwind 4 + shadcn/ui
 
 ## 3. Non-negotiables
 
-1. **One active booking per slot** comes from the UNIQUE `Booking.activeSlotKey`, set only while CONFIRMED and cleared on cancel. P2002 → `409 SLOT_TAKEN`. Never replace this with a read-then-write check.
+1. **One active booking per slot** comes from the UNIQUE `Booking.activeSlotKey`, set while PENDING (client request) or CONFIRMED and cleared on decline/cancel. P2002 → `409 SLOT_TAKEN`. Never replace this with a read-then-write check.
 2. **Booked slots** are returned as `state: "booked"` with **no booker data**, and render gray (`#E5E7EB` fill / `#4B5563` text), struck-through, labelled "Booked", `aria-disabled`, not selectable by mouse or keyboard.
 3. Re-validate the slot server-side at submit (availability, blackout, notice, horizon, per-email limit).
 4. **Never auto-cancel** bookings when availability or blackouts change. Return `affectedBookings` instead.

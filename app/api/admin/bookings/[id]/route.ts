@@ -1,8 +1,8 @@
 import { after, NextResponse } from "next/server";
 import { apiError, readJson, validationError } from "@/lib/api";
 import { toAdminBooking, withAdmin } from "@/lib/admin-api";
-import { sendBookingCancelled } from "@/lib/booking/notifications";
-import { cancelBooking } from "@/lib/booking/service";
+import { sendBookingCancelled, sendBookingConfirmed, sendBookingDeclined } from "@/lib/booking/notifications";
+import { cancelBooking, confirmBooking, declineBooking } from "@/lib/booking/service";
 import { prisma } from "@/lib/db";
 import { adminBookingActionSchema } from "@/lib/validation/admin";
 
@@ -18,9 +18,18 @@ export const PATCH = withAdmin<{ params: Promise<{ id: string }> }>(async (req, 
   const now = new Date();
   const { action, reason } = parsed.data;
 
+  // confirm / decline: only PENDING requests.
+  if (action === "confirm" || action === "decline") {
+    const updated = action === "confirm" ? await confirmBooking(id, now) : await declineBooking(id, reason, now);
+    if (!updated) return apiError(422, "INVALID_STATE", "Only pending requests can be confirmed or declined.");
+    console.log(JSON.stringify({ level: "info", event: action === "confirm" ? "booking_confirmed" : "booking_declined", bookingId: id, by: "ADMIN" }));
+    after(() => (action === "confirm" ? sendBookingConfirmed(id) : sendBookingDeclined(id)));
+    return NextResponse.json(await toAdminBooking(updated, now));
+  }
+
   if (action === "cancel") {
     const updated = await cancelBooking(id, "ADMIN", reason, now);
-    if (!updated) return apiError(422, "INVALID_STATE", "Only confirmed bookings can be cancelled.");
+    if (!updated) return apiError(422, "INVALID_STATE", "Only pending or confirmed bookings can be cancelled.");
     console.log(JSON.stringify({ level: "info", event: "booking_cancelled", bookingId: id, by: "ADMIN" }));
     after(() => sendBookingCancelled(id, true));
     return NextResponse.json(await toAdminBooking(updated, now));
@@ -32,7 +41,7 @@ export const PATCH = withAdmin<{ params: Promise<{ id: string }> }>(async (req, 
   }
   const updated = await prisma.booking.update({
     where: { id },
-    // activeSlotKey is non-null only while CONFIRMED (CLAUDE.md §3.1); past slots are never re-offered anyway.
+    // activeSlotKey is held only while PENDING/CONFIRMED (CLAUDE.md §3.1); past slots are never re-offered anyway.
     data: { status: action === "complete" ? "COMPLETED" : "NO_SHOW", activeSlotKey: null },
   });
   return NextResponse.json(await toAdminBooking(updated, now));

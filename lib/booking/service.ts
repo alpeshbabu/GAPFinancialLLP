@@ -1,13 +1,19 @@
 import "server-only";
 import { prisma, isUniqueViolation } from "@/lib/db";
-import type { Booking, BookingSettings } from "@/lib/generated/prisma/client";
+import type { Booking, BookingSettings, BookingStatus } from "@/lib/generated/prisma/client";
 import { siteUrl } from "@/lib/api";
 import { daysBetween, localDateOf, parseLocalDate, type LocalDate } from "./tz";
 import { findAffected, generateSlots, isSlotOffered, slotKey, type Interval } from "./slots";
-import { generateBookingId, hashToken, manageTokenFor } from "./tokens";
+import { decisionTokenFor, generateBookingId, hashToken, manageTokenFor } from "./tokens";
 import type { BookingCreate } from "@/lib/validation/booking";
 
 export const MAX_RANGE_DAYS = 31;
+
+/** Statuses that hold a slot (activeSlotKey set): a client request awaiting the firm, or a confirmed booking. */
+export const ACTIVE_STATUSES: BookingStatus[] = ["PENDING", "CONFIRMED"];
+export function isActiveStatus(status: BookingStatus): boolean {
+  return status === "PENDING" || status === "CONFIRMED";
+}
 
 export async function getSettings(): Promise<BookingSettings> {
   return (
@@ -54,7 +60,7 @@ export async function getAvailability(fromStr: string, toStr: string, now: Date,
     loadRulesAndBlackouts(range),
     prisma.booking.findMany({
       where: {
-        status: "CONFIRMED",
+        status: { in: ACTIVE_STATUSES },
         slotStart: { gte: range.start, lt: range.end },
         ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
       },
@@ -96,12 +102,16 @@ export function manageUrl(bookingId: string): string {
 export function icsUrl(bookingId: string): string {
   return `${siteUrl()}/api/bookings/${bookingId}/ics?t=${manageTokenFor(bookingId)}`;
 }
+/** Firm review page for a PENDING request (confirm / decline without signing in). */
+export function reviewUrl(bookingId: string): string {
+  return `${siteUrl()}/book/review/${bookingId}?t=${decisionTokenFor(bookingId)}`;
+}
 
 export type CreateResult =
   | { ok: true; booking: Booking; meetingUrl: string | null }
   | { ok: false; code: "SLOT_UNAVAILABLE" | "BOOKING_LIMIT" | "SLOT_TAKEN" };
 
-/** 03 §3 booking creation algorithm, steps 3–5. */
+/** 03 §3 booking creation algorithm, steps 3–5. The booking starts as a PENDING request (FR-7/FR-9). */
 export async function createBooking(input: BookingCreate, now: Date): Promise<CreateResult> {
   const settings = await getSettings();
   const slotStart = new Date(input.slotStart);
@@ -109,7 +119,7 @@ export async function createBooking(input: BookingCreate, now: Date): Promise<Cr
   if (!(await slotIsOffered(slotStart, settings, now))) return { ok: false, code: "SLOT_UNAVAILABLE" };
 
   const active = await prisma.booking.count({
-    where: { email: input.email, status: "CONFIRMED", slotStart: { gt: now } },
+    where: { email: input.email, status: { in: ACTIVE_STATUSES }, slotStart: { gt: now } },
   });
   if (active >= settings.maxActivePerEmail) return { ok: false, code: "BOOKING_LIMIT" };
 
@@ -121,7 +131,7 @@ export async function createBooking(input: BookingCreate, now: Date): Promise<Cr
         slotStart,
         slotEnd: new Date(slotStart.getTime() + settings.slotMinutes * 60_000),
         activeSlotKey: slotKey(slotStart), // UNIQUE → one active booking per slot (NFR-3)
-        status: "CONFIRMED",
+        status: "PENDING",
         name: input.name,
         email: input.email,
         phone: input.phone ?? null,
@@ -147,13 +157,30 @@ export async function findByToken(token: string): Promise<Booking | null> {
 }
 
 export function canClientModify(b: Booking, settings: BookingSettings, now: Date): boolean {
-  return b.status === "CONFIRMED" && b.slotStart.getTime() - now.getTime() > settings.cancelCutoffHours * 3_600_000;
+  return isActiveStatus(b.status) && b.slotStart.getTime() - now.getTime() > settings.cancelCutoffHours * 3_600_000;
 }
 
 export async function cancelBooking(id: string, by: "CLIENT" | "ADMIN", reason: string | undefined, now: Date): Promise<Booking | null> {
   const res = await prisma.booking.updateMany({
-    where: { id, status: "CONFIRMED" },
+    where: { id, status: { in: ACTIVE_STATUSES } },
     data: { status: "CANCELLED", activeSlotKey: null, cancelledAt: now, cancelledBy: by, cancelReason: reason || null },
+  });
+  if (res.count === 0) return null;
+  return prisma.booking.findUnique({ where: { id } });
+}
+
+/** The firm confirms a PENDING request (FR-9). Null when it is no longer pending. */
+export async function confirmBooking(id: string, now: Date): Promise<Booking | null> {
+  const res = await prisma.booking.updateMany({ where: { id, status: "PENDING" }, data: { status: "CONFIRMED", confirmedAt: now } });
+  if (res.count === 0) return null;
+  return prisma.booking.findUnique({ where: { id } });
+}
+
+/** The firm declines a PENDING request: the slot is released. Null when it is no longer pending. */
+export async function declineBooking(id: string, reason: string | undefined, now: Date): Promise<Booking | null> {
+  const res = await prisma.booking.updateMany({
+    where: { id, status: "PENDING" },
+    data: { status: "DECLINED", activeSlotKey: null, declinedAt: now, declineReason: reason || null },
   });
   if (res.count === 0) return null;
   return prisma.booking.findUnique({ where: { id } });
@@ -172,7 +199,7 @@ export async function rescheduleBooking(b: Booking, newStartIso: string, clientT
   try {
     const booking = await prisma.$transaction(async (tx) => {
       const cleared = await tx.booking.updateMany({
-        where: { id: b.id, status: "CONFIRMED" },
+        where: { id: b.id, status: { in: ACTIVE_STATUSES } },
         data: { activeSlotKey: null },
       });
       if (cleared.count === 0) throw new InvalidStateError();
@@ -197,13 +224,13 @@ export async function rescheduleBooking(b: Booking, newStartIso: string, clientT
 
 class InvalidStateError extends Error {}
 
-/** CONFIRMED future bookings no longer offered under current rules/blackouts (never auto-cancelled). */
+/** Active (PENDING/CONFIRMED) future bookings no longer offered under current rules/blackouts (never auto-cancelled). */
 export async function affectedBookings(now: Date): Promise<Booking[]> {
   const settings = await getSettings();
   const [rules, blackouts, upcoming] = await Promise.all([
     prisma.availabilityRule.findMany({ where: { active: true } }),
     prisma.blackoutPeriod.findMany({ where: { endsAt: { gt: now } } }),
-    prisma.booking.findMany({ where: { status: "CONFIRMED", slotStart: { gt: now } }, orderBy: { slotStart: "asc" } }),
+    prisma.booking.findMany({ where: { status: { in: ACTIVE_STATUSES }, slotStart: { gt: now } }, orderBy: { slotStart: "asc" } }),
   ]);
   return findAffected(upcoming, {
     rules,

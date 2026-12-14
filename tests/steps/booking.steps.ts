@@ -1,8 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { generateSlots } from "@/lib/booking/slots";
 import { addDays, formatLocalDate, localDateOf, type LocalDate } from "@/lib/booking/tz";
 import { db, FIRM_TZ, Given, nextWeekday, outbox, pacific, Then, When, WEEKDAYS, type CapturedEmail } from "./fixtures";
 import { availability, bookingBody, insertBooking, postBooking } from "./helpers";
+import { decisionTokenFor } from "@/lib/booking/tokens";
 
 // ── page helpers ──
 
@@ -203,11 +204,12 @@ Then("a booking is stored with status {string} for that slot", async ({ world },
   expect(b?.activeSlotKey).toBe(world.slotStart!.toISOString());
 });
 
-Then("I am on {string} showing the time in my time zone, an add-to-calendar link and the meeting link", async ({ page }, path: string) => {
+Then("I am on {string} showing the requested time in my time zone and that the firm will confirm it", async ({ page }, path: string) => {
   await expect(page).toHaveURL((u) => u.pathname === path);
-  await expect(page.getByTestId("confirmed-time")).toContainText("2:00 PM");
-  await expect(page.getByTestId("ics-link")).toHaveAttribute("href", /\/api\/bookings\/.+\/ics\?t=/);
-  await expect(page.getByTestId("meeting-link")).toHaveAttribute("href", "https://meet.example.com/gap-e2e");
+  await expect(page.getByTestId("requested-time")).toContainText("2:00 PM");
+  await expect(page.getByTestId("requested-note")).toContainText(/confirm/i);
+  // No meeting link or invite until the firm confirms (FR-9).
+  await expect(page.getByTestId("meeting-link")).toHaveCount(0);
 });
 
 Then("other visitors see that slot as {string}", async ({ request, world }, state: string) => {
@@ -260,12 +262,13 @@ Then("exactly {int} response is {int} and {int} responses are {int}", async ({ w
   expect(st.filter((s) => s === sb)).toHaveLength(b);
 });
 
-Then("exactly {int} confirmed booking exists for that slot", async ({ world }, n: number) => {
-  expect(await db().booking.count({ where: { slotStart: world.slotStart, status: "CONFIRMED" } })).toBe(n);
+Then("exactly {int} active booking exists for that slot", async ({ world }, n: number) => {
+  expect(await db().booking.count({ where: { slotStart: world.slotStart, status: { in: ["PENDING", "CONFIRMED"] } } })).toBe(n);
 });
 
-Given("{string} has {int} future confirmed bookings", async ({}, email: string, n: number) => {
-  for (let i = 0; i < n; i++) await insertBooking(pacific(nextWeekday(WEEKDAYS.Wednesday), 9 + i), { email });
+Given("{string} has {int} future active bookings", async ({}, email: string, n: number) => {
+  // One still awaiting confirmation, the rest confirmed: both hold a slot and count towards the limit.
+  for (let i = 0; i < n; i++) await insertBooking(pacific(nextWeekday(WEEKDAYS.Wednesday), 9 + i), { email, status: i === 0 ? "PENDING" : "CONFIRMED" });
 });
 
 When("{string} tries to book another slot", async ({ request, world }, email: string) => {
@@ -295,9 +298,9 @@ Given("I complete a booking for service {string}", async ({ page, world }, servi
   expect(world.vars.status).toBe(201);
 });
 
-When("the confirmation page loads", async ({ page }) => {
-  await expect(page).toHaveURL(/\/book\/confirmed$/);
-  await expect(page.getByTestId("confirmed-time")).toBeVisible();
+When("the request-received page loads", async ({ page }) => {
+  await expect(page).toHaveURL(/\/book\/requested$/);
+  await expect(page.getByTestId("requested-time")).toBeVisible();
 });
 
 Then("a {string} analytics event is recorded with service {string}", async ({ page, world }, name: string, service: string) => {
@@ -314,18 +317,44 @@ Then("the event contains no name, email or phone", async ({ world }) => {
 });
 
 // ── FR-8 Notifications ──
-Given("my booking is confirmed", async ({ request, world }) => {
+/** Confirms a PENDING request the way the firm does from its alert email: POST to the decision endpoint with the review token. */
+async function firmConfirms(request: APIRequestContext, bookingId: string) {
+  const res = await request.post(`/api/bookings/${bookingId}/decision`, { data: { token: decisionTokenFor(bookingId), action: "confirm" } });
+  expect(res.status()).toBe(200);
+}
+
+Given("I requested a consultation", async ({ request, world }) => {
   world.email = world.email ?? "client@example.com";
   world.slotStart = pacific(nextTuesday(), 13);
   const res = await postBooking(request, world.ip, bookingBody(world.slotStart, world.email, { clientTimezone: "America/New_York" }));
   expect(res.status()).toBe(201);
   const body = await res.json();
+  expect(body.status).toBe("PENDING");
   world.bookingId = body.id;
   world.vars.manageUrl = body.manageUrl;
 });
 
+Then("I receive a request-received email with a manage-booking link and no calendar invite", async ({ world }) => {
+  const mail = await outbox.waitFor((m) => m.to.includes(world.email!) && m.tag === "booking-requested");
+  expect(mail.text).toContain(world.vars.manageUrl as string);
+  expect(mail.attachments).toHaveLength(0);
+});
+
+When("the firm confirms my request", async ({ request, world }) => {
+  await firmConfirms(request, world.bookingId!);
+});
+
 When("the confirmation email is sent", async ({ world }) => {
   world.vars.mail = await outbox.waitFor((m) => m.to.includes(world.email!) && m.tag === "booking-confirmation");
+});
+
+Then("{string} receives a calendar invitation addressed to them for the confirmed slot", async ({ world }, email: string) => {
+  const mail = await outbox.waitFor((m) => m.to.includes(email) && m.tag === "firm-booking-confirmed");
+  const ics = mail.attachments.find((a) => a.filename.endsWith(".ics"))!;
+  expect(ics.content).toContain("METHOD:REQUEST");
+  expect(ics.content.replace(/\r\n[ \t]/g, "")).toMatch(new RegExp(`ATTENDEE[^\\r\\n]*mailto:${email}`, "i"));
+  const expected = world.slotStart!.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  expect(ics.content).toContain(`DTSTART:${expected}`);
 });
 
 Then("I receive an email showing the time in my time zone, the meeting link and a manage-booking link", async ({ world }) => {
@@ -348,12 +377,23 @@ Given("the email provider returns an error", async ({ world }) => {
   world.email = "broken.inbox@fail.test";
 });
 
-When("a booking is confirmed", async ({ request, world }) => {
+When("a booking is requested", async ({ request, world }) => {
   world.email = world.email ?? "notify.client@example.com";
   world.slotStart = pacific(nextWeekday(WEEKDAYS.Wednesday), 15);
   const res = await postBooking(request, world.ip, bookingBody(world.slotStart, world.email, { name: "Notify Client", company: "Acme Widgets" }));
   expect(res.status()).toBe(201);
   world.bookingId = (await res.json()).id;
+});
+
+When("a booking is requested and the firm confirms it", async ({ request, world }) => {
+  world.email = world.email ?? "notify.client@example.com";
+  world.slotStart = pacific(nextWeekday(WEEKDAYS.Wednesday), 15);
+  const res = await postBooking(request, world.ip, bookingBody(world.slotStart, world.email, { name: "Notify Client", company: "Acme Widgets" }));
+  expect(res.status()).toBe(201);
+  world.bookingId = (await res.json()).id;
+  // The "request received" email fails first; the confirmation is what the scenario asserts on.
+  await expect.poll(async () => (await db().booking.findUnique({ where: { id: world.bookingId } }))?.emailStatus, { timeout: 10_000 }).toBe("FAILED");
+  await firmConfirms(request, world.bookingId!);
 });
 
 Then("the booking remains {string}", async ({ world }, status: string) => {
@@ -368,12 +408,15 @@ Given("BOOKING_NOTIFY_EMAILS is {string}", async ({}, email: string) => {
   expect(email).toBe("owner@example.com"); // configured in playwright.config.ts serverEnv
 });
 
-Then("{string} receives a notification with the client's details and service interest", async ({ world }, email: string) => {
-  const mail = await outbox.waitFor((m) => m.to.includes(email) && m.tag === "firm-booking-notice");
+Then("{string} receives a request notification with the client's details, service interest and confirm and decline links", async ({ world }, email: string) => {
+  const mail = await outbox.waitFor((m) => m.to.includes(email) && m.tag === "firm-booking-request");
   expect(mail.text).toContain("Notify Client");
   expect(mail.text).toContain(world.email!);
   expect(mail.text).toContain("Acme Widgets");
   expect(mail.text).toContain("Payroll");
+  expect(mail.text).toMatch(new RegExp(`/book/review/${world.bookingId}\\?t=[A-Za-z0-9_-]+&action=confirm`));
+  expect(mail.text).toMatch(new RegExp(`/book/review/${world.bookingId}\\?t=[A-Za-z0-9_-]+&action=decline`));
+  expect(mail.attachments).toHaveLength(0);
 });
 
 Given("a confirmed booking starts in {int} hours and no reminder was sent", async ({ world }, hours: number) => {

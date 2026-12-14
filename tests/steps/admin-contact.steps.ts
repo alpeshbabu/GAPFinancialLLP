@@ -4,6 +4,7 @@ import { db, Given, nextWeekday, outbox, pacific, signInWithPassword, Then, When
 import { setUserPassword } from "@/lib/passwords";
 import { E2E } from "../../playwright.config";
 import { agedFormToken, availability, insertBooking } from "./helpers";
+import { decisionTokenFor } from "@/lib/booking/tokens";
 
 const ADMIN = "owner@example.com";
 
@@ -236,7 +237,7 @@ When("I cancel it with reason {string}", async ({ page }, reason: string) => {
   await page.getByRole("menuitem", { name: "Cancel…" }).click();
   await page.getByLabel(/Reason/).fill(reason);
   await page.getByRole("button", { name: "Cancel booking" }).click();
-  await expect(page.getByText("Booking for Casey Cancel updated.").first()).toBeVisible();
+  await expect(page.getByText("Booking for Casey Cancel cancelled.").first()).toBeVisible();
 });
 
 Then("its status is {string} and its slot is available on {string}", async ({ request, world }, status: string, _path: string) => {
@@ -264,7 +265,7 @@ When("I mark it {string}", async ({ page }, label: string) => {
   await page.goto("/admin/bookings?scope=past");
   await page.getByRole("button", { name: "Actions for Pat Past" }).click();
   await page.getByRole("menuitem", { name: label === "No-show" ? "Mark no-show" : "Mark completed" }).click();
-  await expect(page.getByText("Booking for Pat Past updated.").first()).toBeVisible();
+  await expect(page.getByText(`Booking for Pat Past marked ${label.toLowerCase()}.`).first()).toBeVisible();
 });
 
 Then("its status is {string} and it is not listed under Upcoming", async ({ page, world }, status: string) => {
@@ -376,4 +377,109 @@ Then("the admin bookings list shows a warning for it", async ({ page, world }) =
   await signIn(page);
   await page.goto("/admin/bookings");
   await expect(page.locator(`tr[data-booking-id="${world.bookingId}"]`).getByTestId("email-failed")).toBeVisible();
+});
+
+// ── US-9.2 confirm / decline requests ──
+Given("I am signed in as an admin and a pending consultation request exists", async ({ page, world }) => {
+  world.date = nextWeekday(WEEKDAYS.Thursday);
+  world.slotStart = pacific(world.date, 10);
+  world.email = "ask.me@example.com";
+  world.bookingId = (await insertBooking(world.slotStart, { email: world.email, name: "Riley Request", status: "PENDING" })).id;
+  await signIn(page);
+});
+
+Then("the request is listed under Requests with status {string}", async ({ page }, label: string) => {
+  await page.goto("/admin/bookings?scope=requests");
+  const row = page.getByTestId("bookings-table").locator("tbody tr").first();
+  await expect(row).toContainText("Riley Request");
+  await expect(row).toContainText(label);
+  await expect(page.getByTestId("requests-count")).toHaveText("1");
+});
+
+When("I confirm the request", async ({ page }) => {
+  await page.goto("/admin/bookings?scope=requests");
+  await page.getByRole("button", { name: "Actions for Riley Request" }).click();
+  await page.getByRole("menuitem", { name: "Confirm" }).click();
+  await expect(page.getByText("Booking for Riley Request confirmed.").first()).toBeVisible();
+});
+
+Then("its status is {string} and the slot stays booked on {string}", async ({ request, world }, status: string, _path: string) => {
+  const b = await db().booking.findUnique({ where: { id: world.bookingId } });
+  expect(b?.status).toBe(status);
+  expect(b?.activeSlotKey).toBe(world.slotStart!.toISOString());
+  expect(b?.confirmedAt).not.toBeNull();
+  const d = formatLocalDate(world.date!);
+  const { slots } = await availability(request, d, d);
+  expect(slots.find((s) => s.start === world.slotStart!.toISOString())?.state).toBe("booked");
+});
+
+Then("the client receives a confirmation email with a calendar invite", async ({ world }) => {
+  const mail = await outbox.waitFor((m) => m.to.includes(world.email!) && m.tag === "booking-confirmation");
+  expect(mail.attachments.some((a) => a.filename.endsWith(".ics"))).toBe(true);
+});
+
+Then("the firm receives a calendar invitation for the slot", async () => {
+  const mail = await outbox.waitFor((m) => m.to.includes(ADMIN) && m.tag === "firm-booking-confirmed");
+  const ics = mail.attachments.find((a) => a.filename.endsWith(".ics"))!;
+  expect(ics.content).toContain("METHOD:REQUEST");
+  expect(ics.content).toContain(`mailto:${ADMIN}`);
+});
+
+When("I decline the request with reason {string}", async ({ page }, reason: string) => {
+  await page.goto("/admin/bookings?scope=requests");
+  await page.getByRole("button", { name: "Actions for Riley Request" }).click();
+  await page.getByRole("menuitem", { name: "Decline…" }).click();
+  await page.getByLabel(/Reason/).fill(reason);
+  await page.getByRole("button", { name: "Decline request" }).click();
+  await expect(page.getByText("Booking for Riley Request declined.").first()).toBeVisible();
+});
+
+Then("its status is {string}, the slot is available on {string} and the client is asked to pick another time", async ({ request, world }, status: string, _path: string) => {
+  const b = await db().booking.findUnique({ where: { id: world.bookingId } });
+  expect(b?.status).toBe(status);
+  expect(b?.activeSlotKey).toBeNull();
+  expect(b?.declineReason).toBe("Out of office");
+  const d = formatLocalDate(world.date!);
+  const { slots } = await availability(request, d, d);
+  expect(slots.find((s) => s.start === world.slotStart!.toISOString())?.state).toBe("available");
+  const mail = await outbox.waitFor((m) => m.to.includes(world.email!) && m.tag === "booking-declined");
+  expect(mail.text).toMatch(/Pick another time\s+https?:\/\/\S+\/book\?service=payroll/);
+});
+
+// ── US-9.2 one-click review link from the alert email ──
+Given("a pending consultation request exists", async ({ world }) => {
+  world.date = nextWeekday(WEEKDAYS.Thursday);
+  world.slotStart = pacific(world.date, 10);
+  world.email = "ask.me@example.com";
+  world.bookingId = (await insertBooking(world.slotStart, { email: world.email, name: "Riley Request", status: "PENDING" })).id;
+});
+
+When("I open the review link from the alert email and confirm", async ({ page, world }) => {
+  const url = `/book/review/${world.bookingId}?t=${decisionTokenFor(world.bookingId!)}&action=confirm`;
+  await page.goto(url);
+  await expect(page.getByTestId("review-request")).toContainText("Riley Request");
+  await page.getByRole("button", { name: "Confirm request" }).click();
+  await expect(page.getByTestId("review-result")).toContainText("Confirmed");
+});
+
+When("I open the review link with a wrong token", async ({ page, world }) => {
+  const res = await page.goto(`/book/review/${world.bookingId}?t=${"x".repeat(43)}`);
+  world.vars.status = res?.status();
+});
+
+Then("the review page responds 404 and the request is still {string}", async ({ world }, status: string) => {
+  expect(world.vars.status).toBe(404);
+  expect((await db().booking.findUnique({ where: { id: world.bookingId } }))?.status).toBe(status);
+});
+
+When("the confirm link is opened a second time", async ({ request, world }) => {
+  const res = await request.post(`/api/bookings/${world.bookingId}/decision`, { data: { token: decisionTokenFor(world.bookingId!), action: "decline" } });
+  world.vars.status = res.status();
+  world.vars.json = await res.json();
+});
+
+Then("the API responds 422 with code {string} and the booking is still {string}", async ({ world }, code: string, status: string) => {
+  expect(world.vars.status).toBe(422);
+  expect((world.vars.json as { error: { code: string } }).error.code).toBe(code);
+  expect((await db().booking.findUnique({ where: { id: world.bookingId } }))?.status).toBe(status);
 });

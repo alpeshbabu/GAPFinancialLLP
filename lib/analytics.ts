@@ -5,7 +5,8 @@ import { track as vercelTrack } from "@vercel/analytics";
 type Events = {
   book_started: { service?: string };
   slot_selected: { service?: string };
-  booking_confirmed: { service: string };
+  /** Fired on /book/requested once the client has submitted a request (the firm confirms it later). */
+  booking_requested: { service: string };
   contact_submitted: { service: string };
 };
 

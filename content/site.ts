@@ -93,7 +93,15 @@ export const booking = {
   emptyHorizon: "No openings in the next 30 days.",
 };
 
-/** "What to prepare" per service — used on /book/confirmed and in confirmation emails. */
+/** /book/requested and the "request received" email: a booking is a request until the firm confirms it (FR-9). */
+export const bookingRequested = {
+  title: "Request received",
+  body: "Gayatri will confirm your consultation shortly. You'll get an email with the calendar invite and video link as soon as it's confirmed.",
+  emailBody: "Gayatri will confirm it shortly. You'll get another email with the calendar invite and video link once it's confirmed.",
+  manageHint: "Need to change or withdraw the request? Use the link in the email we just sent you.",
+};
+
+/** "What to prepare" per service — used on /book/requested and in confirmation emails. */
 export const prepareByService: Record<ServiceSlugEnum, string[]> = {
   BOOKKEEPING_MONTHLY_CLOSE: [
     "Which accounting system you use (QuickBooks Online, Xero, other) and who keeps it today",

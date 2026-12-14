@@ -1,5 +1,5 @@
 import { Button, Link, Section, Text } from "@react-email/components";
-import { firm, prepareByService, serviceLabel } from "@/content/site";
+import { booking as bookingCopy, bookingRequested, firm, prepareByService, serviceLabel } from "@/content/site";
 import { formatSlotWithFirm } from "@/lib/format";
 import type { ServiceSlugEnum } from "@/lib/validation/common";
 import { EmailLayout, button, h1, muted, p } from "./layout";
@@ -91,16 +91,16 @@ export function BookingCancelledEmail({ b, rebookUrl, byFirm }: { b: BookingEmai
   );
 }
 
-export function BookingRescheduledEmail({ b, previousStart, previousEnd }: { b: BookingEmailData; previousStart: Date; previousEnd: Date }) {
+export function BookingRescheduledEmail({ b, previousStart, previousEnd, pending = false }: { b: BookingEmailData; previousStart: Date; previousEnd: Date; pending?: boolean }) {
   return (
-    <EmailLayout preview="Your GAP Financial consultation has a new time">
-      <Text style={h1}>Your consultation has moved</Text>
+    <EmailLayout preview={pending ? "Your consultation request has a new time" : "Your GAP Financial consultation has a new time"}>
+      <Text style={h1}>{pending ? "Your request has a new time" : "Your consultation has moved"}</Text>
       <Text style={{ ...muted, textDecoration: "line-through" }}>
         {formatSlotWithFirm(previousStart, previousEnd, b.clientTimezone, b.firmTimezone)}
       </Text>
       <When b={b} />
-      <Meeting url={b.meetingUrl} />
-      <Text style={muted}>An updated calendar invite is attached.</Text>
+      {pending ? <Text style={p}>{bookingRequested.emailBody}</Text> : <Meeting url={b.meetingUrl} />}
+      {!pending && <Text style={muted}>An updated calendar invite is attached.</Text>}
       <Section style={{ margin: "18px 0 8px" }}>
         <Button href={b.manageUrl} style={button}>
           Manage booking
@@ -125,12 +125,20 @@ export function FirmBookingNoticeEmail({
   b,
   kind,
   previousStart,
+  reviewUrl,
 }: {
   b: FirmBookingData;
-  kind: "new" | "cancelled" | "rescheduled";
+  kind: "new" | "confirmed" | "cancelled" | "rescheduled";
   previousStart?: Date;
+  /** For a rescheduled request that is still awaiting confirmation. */
+  reviewUrl?: string;
 }) {
-  const heading = { new: "New consultation booked", cancelled: "Consultation cancelled", rescheduled: "Consultation rescheduled" }[kind];
+  const heading = {
+    new: "New consultation booked",
+    confirmed: "Consultation confirmed — invitation attached",
+    cancelled: "Consultation cancelled",
+    rescheduled: reviewUrl ? "Consultation request rescheduled — still awaiting your confirmation" : "Consultation rescheduled",
+  }[kind];
   const rows: [string, string | null | undefined][] = [
     ["When", formatSlotWithFirm(b.slotStart, b.slotEnd, b.firmTimezone, b.firmTimezone)],
     ["Client time zone", b.clientTimezone],
@@ -157,10 +165,93 @@ export function FirmBookingNoticeEmail({
           </Text>
         ))}
       <Section style={{ margin: "18px 0 0" }}>
+        {reviewUrl && (
+          <Button href={`${reviewUrl}&action=confirm`} style={{ ...button, marginRight: 10 }}>
+            Review request
+          </Button>
+        )}
         <Button href={b.adminUrl} style={button}>
           Open in admin
         </Button>
       </Section>
+    </EmailLayout>
+  );
+}
+
+/** Client: the request was received and is awaiting the firm's confirmation (FR-8). */
+export function BookingRequestedEmail({ b }: { b: BookingEmailData }) {
+  const first = b.name.split(" ")[0];
+  return (
+    <EmailLayout preview="We received your consultation request">
+      <Text style={h1}>Thanks, {first} — we got your request.</Text>
+      <Text style={p}>You asked for a free 60-minute consultation about {serviceLabel(b.serviceInterest)}:</Text>
+      <When b={b} />
+      <Text style={p}>{bookingRequested.emailBody}</Text>
+      <Section style={{ margin: "18px 0 8px" }}>
+        <Button href={b.manageUrl} style={button}>
+          Change or withdraw the request
+        </Button>
+      </Section>
+      <Text style={muted}>Questions? Email {firm.email}.</Text>
+    </EmailLayout>
+  );
+}
+
+/** Client: the firm could not confirm the requested time. */
+export function BookingDeclinedEmail({ b, rebookUrl }: { b: BookingEmailData; rebookUrl: string }) {
+  return (
+    <EmailLayout preview="We couldn't confirm that time — please pick another">
+      <Text style={h1}>That time didn&apos;t work out</Text>
+      <Text style={p}>We&apos;re sorry — we couldn&apos;t confirm your consultation request for the time below. We&apos;d still love to talk, so please pick another time that suits you.</Text>
+      <When b={b} />
+      <Section style={{ margin: "18px 0 8px" }}>
+        <Button href={rebookUrl} style={button}>
+          Pick another time
+        </Button>
+      </Section>
+      <Text style={muted}>Questions? Email {firm.email}.</Text>
+    </EmailLayout>
+  );
+}
+
+/** Firm: a new request to confirm or decline, with one-click review links (FR-9). */
+export function FirmBookingRequestEmail({ b, reviewUrl }: { b: FirmBookingData; reviewUrl: string }) {
+  const rows: [string, string | null | undefined][] = [
+    ["When", formatSlotWithFirm(b.slotStart, b.slotEnd, b.firmTimezone, b.firmTimezone)],
+    ["Client time zone", b.clientTimezone],
+    ["Name", b.name],
+    ["Email", b.email],
+    ["Phone", b.phone],
+    ["Company", b.company],
+    ["Service interest", serviceLabel(b.serviceInterest)],
+    ["Revenue band", b.revenueBand],
+    ["Entity type", b.entityType],
+    ["Message", b.message],
+  ];
+  return (
+    <EmailLayout preview="New consultation request — please confirm or decline">
+      <Text style={h1}>New consultation request</Text>
+      <Text style={p}>
+        The slot is held until you decide. {bookingCopy.advisorName.split(",")[0]}&apos;s calendar invitation is sent when you confirm.
+      </Text>
+      {rows
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <Text key={k} style={{ ...p, margin: "0 0 6px" }}>
+            <strong>{k}:</strong> {v}
+          </Text>
+        ))}
+      <Section style={{ margin: "18px 0 0" }}>
+        <Button href={`${reviewUrl}&action=confirm`} style={{ ...button, marginRight: 10 }}>
+          Confirm request
+        </Button>
+        <Button href={`${reviewUrl}&action=decline`} style={{ ...button, backgroundColor: "#6B7280" }}>
+          Decline
+        </Button>
+      </Section>
+      <Text style={{ ...muted, marginTop: 14 }}>
+        <Link href={b.adminUrl}>Open in admin</Link>
+      </Text>
     </EmailLayout>
   );
 }

@@ -287,7 +287,7 @@
       "id": "US-9.2",
       "feature": "FR-9",
       "role": "Admin",
-      "acceptance_criteria": 3,
+      "acceptance_criteria": 6,
       "feature_file": "tests/admin-console.feature"
     },
     {
@@ -757,7 +757,7 @@
     },
     {
       "id": "SCR-11",
-      "name": "Booking confirmed",
+      "name": "Booking requested",
       "features": [
         "FR-7",
         "FR-8"

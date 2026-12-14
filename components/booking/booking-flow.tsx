@@ -175,7 +175,7 @@ export function BookingFlow({
       <aside className="lg:col-span-4">
         <div className="rounded-[12px] border border-line bg-white p-6 lg:sticky lg:top-28">
           <div className="flex items-center gap-4">
-            <Image src={advisor.photo} alt="" width={56} height={70} className="h-14 w-14 rounded-full border border-line object-cover" unoptimized />
+            <Image src={advisor.photo} alt="" width={56} height={70} className="h-14 w-14 rounded-full border border-line object-cover object-top" unoptimized={advisor.photo.endsWith(".svg")} />
             <div>
               <p className="font-serif text-lg leading-tight">{advisor.name}</p>
               <p className="text-sm text-slate">{advisor.role}</p>

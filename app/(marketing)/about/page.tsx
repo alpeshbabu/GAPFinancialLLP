@@ -30,7 +30,7 @@ export default function AboutPage() {
               alt={p.photoAlt}
               width={480}
               height={600}
-              className="w-full max-w-md rounded-[12px] border border-line"
+              className="w-full max-w-md rounded-[12px] border border-line object-cover"
               priority
               unoptimized={p.photo.endsWith(".svg")}
             />

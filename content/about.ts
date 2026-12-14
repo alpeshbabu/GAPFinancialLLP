@@ -32,7 +32,7 @@ export const about = {
     name: "Gayatri Patel",
     credential: "CPA",
     role: "Principal",
-    photo: "/images/gayatri-patel.svg",
+    photo: "/images/gayatri-patel.jpg",
     photoAlt: "Portrait of Gayatri Patel, CPA, principal of GAP Financial",
     bio: [
       "Gayatri is a California-licensed CPA with 26 years of accounting and finance experience. At a global medical-device manufacturer, she progressed from Controller to Director of Finance to Division Director of Finance, and served as interim General Manager.",

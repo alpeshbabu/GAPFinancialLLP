@@ -1,16 +1,19 @@
+import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import logo from "@/public/images/gap-financial-logo.png";
+import logoInverse from "@/public/images/gap-financial-logo-inverse.png";
 
-/** Wordmark: "GAP" in the serif (PRD Q7 — placeholder until a logo is approved). */
+/** GAP Financial tile logo. Use `inverse` on dark backgrounds (e.g. the footer). */
 export function Logo({ inverse = false, className }: { inverse?: boolean; className?: string }) {
   return (
-    <Link href="/" className={cn("inline-flex items-baseline gap-1.5 rounded-sm", className)}>
-      <span className={cn("font-serif text-2xl font-semibold tracking-tight", inverse ? "text-white" : "text-green")}>GAP</span>
-      <span className={cn("text-[15px] font-medium tracking-[0.18em] uppercase", inverse ? "text-white/85" : "text-ink")}>
-        {" "}
-        Financial
-      </span>
-      <span className="sr-only"> home</span>
+    <Link href="/" className={cn("inline-flex shrink-0 items-center rounded-sm", className)}>
+      <Image
+        src={inverse ? logoInverse : logo}
+        alt="GAP Financial home"
+        priority={!inverse}
+        className="h-11 w-auto lg:h-12"
+      />
     </Link>
   );
 }

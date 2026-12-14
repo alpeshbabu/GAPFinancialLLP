@@ -109,8 +109,8 @@ export const booking = {
 /** /book/requested and the "request received" email: a booking is a request until the firm confirms it (FR-9). */
 export const bookingRequested = {
   title: "Request received",
-  body: "Gayatri will confirm your consultation shortly. You'll get an email with the calendar invite and video link as soon as it's confirmed.",
-  emailBody: "Gayatri will confirm it shortly. You'll get another email with the calendar invite and video link once it's confirmed.",
+  body: "Our team will confirm your consultation shortly. You'll get an email with the calendar invite, the video link and who you'll be meeting as soon as it's confirmed.",
+  emailBody: "Our team will confirm it shortly. You'll get another email with the calendar invite, the video link and who you'll be meeting once it's confirmed.",
   manageHint: "Need to change or withdraw the request? Use the link in the email we just sent you.",
 };
 

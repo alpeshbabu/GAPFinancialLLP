@@ -56,6 +56,16 @@ Feature: Admin console
     Then its status is "CONFIRMED" and the slot stays booked on "/book"
     And the client receives a confirmation email with a calendar invite
 
+  Scenario: Whoever confirms first takes the consultation     # US-9.2
+    Given a pending consultation request exists
+    And a staff member "haresh@staff.test" named "Haresh Patel" receives booking requests
+    When "haresh@staff.test" confirms from their review link
+    Then the booking is assigned to "haresh@staff.test" and the slot stays booked
+    And "haresh@staff.test" receives the calendar invitation and "owner@example.com" is told "Haresh Patel" took it
+    And the client is told they'll meet "Haresh Patel, Accountant"
+    When "owner@example.com" tries to confirm the same request from their review link
+    Then the API responds 422 with code "INVALID_STATE" and the booking is still "CONFIRMED"
+
   Scenario: Review link rejects a wrong token                 # US-9.2 (unhappy path)
     Given a pending consultation request exists
     When I open the review link with a wrong token

@@ -7,7 +7,7 @@ import { serviceLabel } from "@/content/site";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, SheetContent } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/field";
+import { NativeSelect, Textarea } from "@/components/ui/field";
 import { ClientLinkButton } from "./client-link-button";
 import { formatDateShort, formatTime, timeZoneAbbr } from "@/lib/format";
 import { ENTITY_TYPE_LABELS, REVENUE_BAND_LABELS, type ServiceSlugEnum } from "@/lib/validation/common";
@@ -33,8 +33,12 @@ export type AdminBookingRow = {
   cancelledBy?: string;
   declineReason?: string;
   confirmedAt?: string;
+  /** The team member who took the consultation (set on confirm). */
+  assignedTo?: { id: string; name: string; label: string };
   createdAt: string;
 };
+
+export type TeamOption = { id: string; label: string };
 
 type Action = "confirm" | "decline" | "cancel" | "complete" | "no_show";
 type ReasonDialog = { kind: "cancel" | "decline"; booking: AdminBookingRow } | null;
@@ -48,31 +52,39 @@ export function BookingsTable({
   firmTimezone,
   initialOpenId,
   clientIds = {},
+  team = [],
+  selfId,
 }: {
   bookings: AdminBookingRow[];
   scope: string;
   firmTimezone: string;
   initialOpenId?: string;
   clientIds?: Record<string, string>;
+  /** Active team members a request can be assigned to. */
+  team?: TeamOption[];
+  selfId?: string;
 }) {
   const router = useRouter();
   const [detail, setDetail] = useState<AdminBookingRow | null>(() => bookings.find((b) => b.id === initialOpenId) ?? null);
   const [reasonDialog, setReasonDialog] = useState<ReasonDialog>(null);
   const [reason, setReason] = useState("");
+  const [assignDialog, setAssignDialog] = useState<AdminBookingRow | null>(null);
+  const [assignee, setAssignee] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
 
-  const act = async (b: AdminBookingRow, action: Action, why?: string) => {
+  const act = async (b: AdminBookingRow, action: Action, why?: string, assignedToId?: string) => {
     setBusy(b.id);
     const res = await fetch(`/api/admin/bookings/${b.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, reason: why || undefined }),
+      body: JSON.stringify({ action, reason: why || undefined, assignedToId }),
     });
     setBusy(null);
     const body = await res.json().catch(() => null);
-    const done = { confirm: "confirmed", decline: "declined", cancel: "cancelled", complete: "marked completed", no_show: "marked no-show" }[action];
+    const who = action === "confirm" && body?.assignedTo?.name ? ` and assigned to ${body.assignedTo.name}` : "";
+    const done = { confirm: `confirmed${who}`, decline: "declined", cancel: "cancelled", complete: "marked completed", no_show: "marked no-show" }[action];
     setMessage(res.ok ? `Booking for ${b.name} ${done}.` : (body?.error?.message ?? "Update failed."));
     setDetail(null);
     router.refresh();
@@ -81,6 +93,13 @@ export function BookingsTable({
   const openReason = (kind: "cancel" | "decline", b: AdminBookingRow) => {
     setReason("");
     setReasonDialog({ kind, booking: b });
+    setDetail(null);
+  };
+
+  /** Confirming assigns the consultation: pick who takes it (defaults to the signed-in member). */
+  const openConfirm = (b: AdminBookingRow) => {
+    setAssignee(team.some((m) => m.id === selfId) ? selfId! : (team[0]?.id ?? ""));
+    setAssignDialog(b);
     setDetail(null);
   };
 
@@ -136,6 +155,11 @@ export function BookingsTable({
                 <td className="px-4 py-3">
                   <span className="inline-flex items-center gap-2">
                     <Badge tone={STATUS_TONE[b.status]}>{STATUS_LABEL[b.status]}</Badge>
+                    {b.assignedTo && (
+                      <span className="text-xs text-slate" data-testid="assigned-to">
+                        with {b.assignedTo.name}
+                      </span>
+                    )}
                     {b.emailStatus === "FAILED" && (
                       <span title="The last email to the client failed to send" data-testid="email-failed">
                         <AlertTriangle className="size-4 text-warning" aria-hidden />
@@ -154,7 +178,7 @@ export function BookingsTable({
                         <MenuItem onSelect={() => setDetail(b)}>View</MenuItem>
                         {b.status === "PENDING" && (
                           <>
-                            <MenuItem onSelect={() => act(b, "confirm")}>Confirm</MenuItem>
+                            <MenuItem onSelect={() => openConfirm(b)}>Confirm…</MenuItem>
                             <MenuItem onSelect={() => openReason("decline", b)}>Decline…</MenuItem>
                           </>
                         )}
@@ -187,6 +211,7 @@ export function BookingsTable({
                   ["When (PT)", when(detail)],
                   ["Client time zone", detail.clientTimezone],
                   ["Status", STATUS_LABEL[detail.status]],
+                  ["Assigned to", detail.assignedTo?.label],
                   ["Email", detail.email],
                   ["Phone", detail.phone],
                   ["Company", detail.company],
@@ -213,8 +238,8 @@ export function BookingsTable({
             <div className="mt-6 flex flex-wrap gap-2">
               {detail.status === "PENDING" && (
                 <>
-                  <Button onClick={() => act(detail, "confirm")} disabled={busy === detail.id}>
-                    Confirm request
+                  <Button onClick={() => openConfirm(detail)} disabled={busy === detail.id}>
+                    Confirm…
                   </Button>
                   <Button variant="outline" onClick={() => openReason("decline", detail)}>
                     Decline…
@@ -228,6 +253,42 @@ export function BookingsTable({
               )}
             </div>
           </SheetContent>
+        )}
+      </Dialog>
+
+      <Dialog open={!!assignDialog} onOpenChange={(o) => !o && setAssignDialog(null)}>
+        {assignDialog && (
+          <DialogContent
+            title={`Confirm ${assignDialog.name}'s request`}
+            description="The client gets their confirmation and video link, and the calendar invitation goes to whoever takes the consultation."
+          >
+            <label htmlFor="assign-to" className="block text-sm font-medium">
+              Who takes this consultation?
+            </label>
+            <NativeSelect id="assign-to" className="mt-1.5" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+              {team.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                  {m.id === selfId ? " (you)" : ""}
+                </option>
+              ))}
+            </NativeSelect>
+            <div className="mt-5 flex justify-end gap-2">
+              <DialogClose asChild>
+                <Button variant="ghost">Back</Button>
+              </DialogClose>
+              <Button
+                disabled={busy === assignDialog.id || !assignee}
+                onClick={async () => {
+                  const booking = assignDialog;
+                  setAssignDialog(null);
+                  await act(booking, "confirm", undefined, assignee);
+                }}
+              >
+                Confirm request
+              </Button>
+            </div>
+          </DialogContent>
         )}
       </Dialog>
 

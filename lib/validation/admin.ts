@@ -10,6 +10,8 @@ export const adminBookingQuerySchema = z.object({
 export const adminBookingActionSchema = z.object({
   action: z.enum(["confirm", "decline", "cancel", "complete", "no_show"]),
   reason: z.string().trim().max(500).optional(),
+  /** confirm only: the team member who takes the consultation (defaults to the signed-in admin). */
+  assignedToId: z.string().min(1).max(64).optional(),
 });
 
 export const availabilityRuleSchema = z

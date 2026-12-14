@@ -144,6 +144,9 @@ model Booking {
   confirmedAt   DateTime? @db.Timestamptz(3)
   declinedAt    DateTime? @db.Timestamptz(3)
   declineReason String?
+  /// The team member who accepted the request: set on confirm, receives the calendar invitation.
+  assignedToId String?
+  assignedTo   User?   @relation("BookingAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   cancelledAt  DateTime?    @db.Timestamptz(3)
   cancelledBy  CancelledBy?
   cancelReason String?
@@ -160,6 +163,7 @@ model Booking {
   @@index([slotStart])
   @@index([email, status])
   @@index([status, slotStart])
+  @@index([assignedToId])
 }
 
 // ───────────── Leads (FR-6) ─────────────
@@ -283,8 +287,13 @@ model User {
   image              String?
   role               Role                @default(ADMIN)
   active             Boolean             @default(true)
+  /// Job title shown to clients once they are assigned, e.g. "CPA", "Office Manager", "Accountant".
+  title              String?
+  /// Receives every new consultation request with a personal Confirm / Decline link (FR-8, FR-9).
+  notifyBookings     Boolean             @default(true)
   sessions           Session[]
   assignedClients    Client[]            @relation("ClientAssignee")
+  assignedBookings   Booking[]           @relation("BookingAssignee")
   clientActivities   ClientActivity[]
   insights           Insight[]
   accounts           Account[]

@@ -2,7 +2,9 @@ import "server-only";
 import { apiError } from "@/lib/api";
 import { getAdminSession, type AdminSession } from "@/lib/auth";
 import type { Booking, Inquiry } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/db";
 import { getSettings, isActiveStatus } from "@/lib/booking/service";
+import { memberLabel } from "@/lib/booking/team";
 import { isOwner } from "@/lib/permissions";
 
 /**
@@ -21,9 +23,14 @@ export function withAdmin<C>(
   };
 }
 
-/** AdminBooking shape (openapi.yaml). */
-export async function toAdminBooking(b: Booking, now = new Date()) {
+type Assignee = { id: string; name: string; title: string | null } | null;
+const assigneeSelect = { id: true, name: true, title: true } as const;
+
+/** AdminBooking shape (openapi.yaml). Pass `assignedTo` (via `include`) to avoid a lookup per row. */
+export async function toAdminBooking(b: Booking & { assignedTo?: Assignee }, now = new Date()) {
   const s = await getSettings();
+  const assignee: Assignee =
+    b.assignedTo !== undefined ? b.assignedTo : b.assignedToId ? await prisma.user.findUnique({ where: { id: b.assignedToId }, select: assigneeSelect }) : null;
   return {
     id: b.id,
     slotStart: b.slotStart.toISOString(),
@@ -33,6 +40,7 @@ export async function toAdminBooking(b: Booking, now = new Date()) {
     serviceInterest: b.serviceInterest,
     canModify: isActiveStatus(b.status) && b.slotStart > now,
     confirmedAt: b.confirmedAt?.toISOString(),
+    assignedTo: assignee ? { id: assignee.id, name: assignee.name, label: memberLabel(assignee) } : undefined,
     declineReason: b.declineReason ?? undefined,
     email: b.email,
     phone: b.phone ?? undefined,

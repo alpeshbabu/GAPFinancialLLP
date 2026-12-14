@@ -58,6 +58,8 @@ All timestamps are `timestamptz` and stored in UTC. Firm-local times (availabili
 | startMinute | Int | e.g. 540 = 09:00 |
 | endMinute | Int | e.g. 720 = 12:00; must be > startMinute; multiple windows per weekday allowed, must not overlap |
 | active | Boolean | |
+| title | String? | Shown to clients once assigned ("CPA", "Office Manager", "Accountant") |
+| notifyBookings | Boolean (default true) | Receives every new consultation request with a personal Confirm / Decline link |
 
 ### BlackoutPeriod
 | Field | Type | Notes |
@@ -74,6 +76,7 @@ All timestamps are `timestamptz` and stored in UTC. Firm-local times (availabili
 | slotStart / slotEnd | DateTime | UTC, slotEnd = slotStart + 60 min |
 | activeSlotKey | String? **UNIQUE** | ISO UTC of slotStart while PENDING or CONFIRMED; NULL otherwise → enforces 1 active booking/slot |
 | status | enum BookingStatus | PENDING · CONFIRMED · DECLINED · CANCELLED · COMPLETED · NO_SHOW (new bookings start PENDING; `confirmedAt`/`declinedAt`/`declineReason` record the firm's decision) |
+| assignedToId | String? → User | The team member who confirmed (set on confirm, SetNull if the user is deleted); receives the calendar invitation and is named to the client |
 | name, email | String | email stored lower-cased |
 | phone, company | String? | |
 | serviceInterest | enum ServiceSlug | 6 services + OTHER |
@@ -135,7 +138,7 @@ Full contract: [spec/openapi.yaml](spec/openapi.yaml). Every handler validates i
 3. Load settings, rules, blackouts; call `isSlotOffered(slotStart, …, now)` → else 422 SLOT_UNAVAILABLE.
 4. Count active (PENDING/CONFIRMED) future bookings for the email → ≥ max → 422 BOOKING_LIMIT.
 5. Generate the token; `prisma.booking.create({ activeSlotKey: slotStart.toISOString(), status: PENDING, … })`. On P2002 for `activeSlotKey` → 409 SLOT_TAKEN.
-6. The firm confirms (`status: CONFIRMED, confirmedAt`) or declines (`status: DECLINED, activeSlotKey: NULL`) via `PATCH /api/admin/bookings/{id}` or `POST /api/bookings/{id}/decision` with the HMAC review token from the alert email (`decisionTokenFor(id)`, verified by recomputation, never stored). Both are `updateMany where status = PENDING`, so a second decision is a 422 INVALID_STATE.
+6. A team member confirms (`status: CONFIRMED, confirmedAt, assignedToId`) or declines (`status: DECLINED, activeSlotKey: NULL`) via `PATCH /api/admin/bookings/{id}` (owner/staff session; `assignedToId` defaults to themselves) or `POST /api/bookings/{id}/decision` with the HMAC review token from their own alert email (`decisionTokenFor(id, userId)` = HMAC(secret, "decide:id:userId"), verified by recomputation, never stored; the member must still be active). Both are `updateMany where status = PENDING`, so whoever acts first wins and a second decision is a 422 INVALID_STATE naming who took it. The invitation (`METHOD:REQUEST`) goes to the assignee only; the other notified members get a "taken" notice.
 6. Respond 201 `{ id, slotStart, slotEnd, manageUrl, icsUrl }`, then send emails via `after()` (Next.js post-response work) and record emailStatus.
 
 Cancel = `UPDATE status=CANCELLED, activeSlotKey=NULL`. Reschedule = one interactive transaction: set the old booking's `activeSlotKey=NULL`, then update `slotStart/slotEnd/activeSlotKey` to the new slot. A P2002 rolls back the whole transaction → 409, original unchanged.

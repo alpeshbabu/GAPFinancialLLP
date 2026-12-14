@@ -284,22 +284,23 @@ Then it responds 422 SLOT_UNAVAILABLE and nothing is stored
 | Trigger | To | Content |
 |---|---|---|
 | Booking requested | Client | "Request received": date/time in client TZ (+ Pacific), manage link; no invite yet |
-| Booking requested | Firm (`BOOKING_NOTIFY_EMAILS`) | All booking fields, **Confirm** / **Decline** buttons (token-gated review page, no sign-in) and a link to the admin booking |
-| Booking confirmed (by the firm) | Client | Date/time in client TZ (+ Pacific), meeting link, what to prepare (by service), manage link, .ics attachment (METHOD:PUBLISH) |
-| Booking confirmed (by the firm) | Firm | Calendar invitation: .ics `METHOD:REQUEST` with each `BOOKING_NOTIFY_EMAILS` address as attendee, so the slot lands on the firm calendar (e.g. Google Workspace) |
+| Booking requested | Each team member with booking alerts on (`User.notifyBookings`; `BOOKING_NOTIFY_EMAILS` only if nobody is) | One email per member: all booking fields, **Confirm** / **Decline** buttons bound to that member (token-gated review page, no sign-in) and a link to the admin booking |
+| Booking confirmed (by a team member) | Client | Date/time in client TZ (+ Pacific), who they'll meet (`assignedTo` name + title), meeting link, what to prepare (by service), manage link, .ics attachment (METHOD:PUBLISH) |
+| Booking confirmed (by a team member) | The member who confirmed | Calendar invitation: .ics `METHOD:REQUEST` addressed to them, so the slot lands on their calendar (e.g. Google Workspace) |
+| Booking confirmed (by a team member) | The other members on booking alerts | "X is taking this consultation": no action needed, no attachment |
 | Booking declined (by the firm) | Client | Apology + link to pick another time; the internal reason is not shown |
 | 24 h before start | Client | Reminder with meeting link + manage link |
-| Cancelled (by client or admin) | Client + Firm | Cancellation notice; client gets a rebook link |
-| Rescheduled | Client + Firm | Old → new time, updated .ics (same UID, SEQUENCE+1; firm copy METHOD:REQUEST). A PENDING request that is rescheduled stays PENDING and carries the review link again |
-| Cancelled after confirmation | Firm | .ics `METHOD:CANCEL` so the calendar entry is removed |
+| Cancelled (by client or admin) | Client + the assigned member (or everyone on alerts while unassigned) | Cancellation notice; client gets a rebook link |
+| Rescheduled | Client + the assigned member (or everyone on alerts while unassigned) | Old → new time, updated .ics (same UID, SEQUENCE+1; firm copy METHOD:REQUEST). A PENDING request that is rescheduled stays PENDING and every member gets their personal review link again |
+| Cancelled after confirmation | The assigned member | .ics `METHOD:CANCEL` so the calendar entry is removed |
 
 **US-8.1** — As a client, I want a confirmation email with a calendar invite, so that I don't forget the meeting.
 ```
 Given I requested a consultation
 Then I receive a "request received" email with a manage-booking link and no calendar invite
 When the firm confirms my request
-Then I receive an email showing the time in my time zone, the meeting link, a manage-booking link, and an .ics attachment whose DTSTART equals the booked slot in UTC
-And each BOOKING_NOTIFY_EMAILS address receives a calendar invitation (METHOD:REQUEST) addressed to them for that slot
+Then I receive an email showing the time in my time zone, who I'll meet, the meeting link, a manage-booking link, and an .ics attachment whose DTSTART equals the booked slot in UTC
+And the team member who confirmed receives a calendar invitation (METHOD:REQUEST) addressed to them for that slot
 ```
 ```
 Given the email provider returns an error
@@ -307,11 +308,16 @@ When the confirmation send fails
 Then the booking keeps its status (PENDING or CONFIRMED), the failure is recorded on the booking (emailStatus = FAILED), one retry is attempted, and the admin bookings list shows a warning icon
 ```
 
-**US-8.2** — As the firm, I want to be notified of every new request, so that I can confirm or decline it quickly.
+**US-8.2** — As the firm, I want every team member on booking alerts to be notified of each new request, so that whoever is free can confirm it quickly.
 ```
 Given a booking is requested
 When notifications are sent
-Then each address in BOOKING_NOTIFY_EMAILS receives a notification with the client's details, service interest and one-click Confirm / Decline links
+Then each active team member with booking alerts on receives their own notification with the client's details, service interest and one-click Confirm / Decline links bound to them
+```
+```
+Given team members Haresh (alerts on) and Quiet (alerts off)
+When a booking is requested
+Then Haresh and the owner each receive a personal notification (different review links) and Quiet receives none
 ```
 
 **US-8.3** — As a client, I want a reminder the day before, so that I show up.
@@ -353,8 +359,13 @@ Then I see them sorted by start time (Pacific) with client name, email, service 
 ```
 ```
 Given a PENDING consultation request
-When I confirm it (from the Requests tab or the Confirm link in the alert email)
-Then its status becomes CONFIRMED (confirmedAt set), activeSlotKey is unchanged, the client receives the confirmation email with the .ics invite, and the firm receives a METHOD:REQUEST invitation that blocks the slot on its calendar
+When I confirm it (from the Requests tab, choosing who takes it, or from my Confirm link in the alert email)
+Then its status becomes CONFIRMED (confirmedAt and assignedTo set), activeSlotKey is unchanged, the client receives the confirmation email naming who they'll meet with the .ics invite, and the assigned member receives a METHOD:REQUEST invitation that blocks the slot on their calendar
+```
+```
+Given a PENDING request that Gayatri and Haresh were both notified about
+When Haresh confirms from his review link first
+Then the booking is assigned to Haresh, he alone receives the calendar invitation, Gayatri is told Haresh took it, the client is told they'll meet Haresh, and Gayatri's link now answers 422 INVALID_STATE ("already confirmed by Haresh Patel")
 ```
 ```
 Given a PENDING consultation request

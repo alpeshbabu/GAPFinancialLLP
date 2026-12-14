@@ -12,6 +12,8 @@ import type { ServiceSlugEnum } from "@/lib/validation/common";
 export type ReviewBooking = {
   id: string;
   status: string;
+  /** Name of the team member who already took it, if confirmed. */
+  assignedTo?: string | null;
   name: string;
   email: string;
   phone?: string | null;
@@ -38,15 +40,19 @@ const STATUS_LABEL: Record<string, string> = {
 export function ReviewRequest({
   booking,
   token,
+  reviewer,
   initialAction,
   firmTimezone,
 }: {
   booking: ReviewBooking;
   token: string;
+  /** The team member this link belongs to; confirming assigns the consultation to them. */
+  reviewer: { id: string; name: string };
   initialAction: "confirm" | "decline";
   firmTimezone: string;
 }) {
   const [status, setStatus] = useState(booking.status);
+  const [assignedTo, setAssignedTo] = useState<string | null>(booking.assignedTo ?? null);
   const [mode, setMode] = useState<"view" | "decline">(initialAction === "decline" ? "decline" : "view");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,12 +65,13 @@ export function ReviewRequest({
     const res = await fetch(`/api/bookings/${booking.id}/decision`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, action, reason: reason || undefined }),
+      body: JSON.stringify({ token, userId: reviewer.id, action, reason: reason || undefined }),
     }).catch(() => null);
     setBusy(false);
-    const body = (await res?.json().catch(() => null)) as { status?: string; error?: { message?: string } } | null;
+    const body = (await res?.json().catch(() => null)) as { status?: string; assignedTo?: { name: string }; error?: { message?: string } } | null;
     if (res?.ok && body?.status) {
       setStatus(body.status);
+      setAssignedTo(body.assignedTo?.name ?? null);
       setDecided(true);
       return;
     }
@@ -89,9 +96,13 @@ export function ReviewRequest({
     <div className="mx-auto max-w-2xl rounded-[16px] border border-line bg-white p-8 md:p-12" data-testid="review-request">
       <p className="text-sm uppercase tracking-[0.18em] text-slate">Consultation request</p>
       <h1 className="mt-2 text-4xl">{booking.name}</h1>
-      <div className="mt-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <Badge tone={status === "PENDING" ? "warning" : status === "CONFIRMED" ? "green" : "gray"}>{STATUS_LABEL[status] ?? status}</Badge>
+        {status === "CONFIRMED" && assignedTo && <span className="text-sm text-slate">with {assignedTo}</span>}
       </div>
+      <p className="mt-4 text-sm text-slate" data-testid="reviewer">
+        Reviewing as <strong className="text-ink">{reviewer.name}</strong>. If you confirm, this consultation is yours and the calendar invitation comes to you.
+      </p>
 
       <dl className="mt-8 space-y-3 text-sm">
         {rows
@@ -117,7 +128,7 @@ export function ReviewRequest({
         <div className="mt-8 flex flex-wrap gap-3">
           <Button size="lg" onClick={() => decide("confirm")} disabled={busy} aria-busy={busy}>
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <CheckCircle2 className="size-4" aria-hidden />}
-            Confirm request
+            Confirm and take it
           </Button>
           <Button size="lg" variant="outline" onClick={() => setMode("decline")} disabled={busy}>
             <XCircle className="size-4" aria-hidden /> Decline…
@@ -146,7 +157,7 @@ export function ReviewRequest({
 
       {decided && status === "CONFIRMED" && (
         <p role="status" className="mt-8 rounded-lg bg-green-tint p-4 text-[15px] text-green" data-testid="review-result">
-          Confirmed. The client has been emailed, and the calendar invitation is on its way to the firm inbox.
+          Confirmed. The client has been emailed, the calendar invitation is on its way to your inbox, and the rest of the team has been told.
         </p>
       )}
       {decided && status === "DECLINED" && (
@@ -156,7 +167,8 @@ export function ReviewRequest({
       )}
       {!decided && status !== "PENDING" && (
         <p className="mt-8 text-[15px] text-slate" data-testid="review-result">
-          This request is no longer pending ({(STATUS_LABEL[status] ?? status).toLowerCase()}).
+          This request is no longer pending ({(STATUS_LABEL[status] ?? status).toLowerCase()}
+          {status === "CONFIRMED" && assignedTo ? ` by ${assignedTo}` : ""}).
         </p>
       )}
 

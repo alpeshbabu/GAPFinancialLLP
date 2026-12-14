@@ -46,15 +46,18 @@ describe("manage tokens", () => {
     expect(hashToken(a)).not.toContain(a);
   });
 
-  it("decision tokens are per booking, distinct from the manage token, and verified in constant time", () => {
+  it("decision tokens are per booking and per team member, distinct from the manage token, and verified in constant time", () => {
     process.env.MANAGE_TOKEN_SECRET = "unit-test-secret";
-    const t = decisionTokenFor("bk_a");
+    const t = decisionTokenFor("bk_a", "user_1");
     expect(t).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(t).not.toBe(manageTokenFor("bk_a"));
-    expect(verifyDecisionToken("bk_a", t)).toBe(true);
-    expect(verifyDecisionToken("bk_b", t)).toBe(false);
-    expect(verifyDecisionToken("bk_a", undefined)).toBe(false);
-    expect(verifyDecisionToken("bk_a", "short")).toBe(false);
+    expect(decisionTokenFor("bk_a", "user_2")).not.toBe(t);
+    expect(verifyDecisionToken("bk_a", "user_1", t)).toBe(true);
+    expect(verifyDecisionToken("bk_b", "user_1", t)).toBe(false);
+    expect(verifyDecisionToken("bk_a", "user_2", t)).toBe(false);
+    expect(verifyDecisionToken("bk_a", undefined, t)).toBe(false);
+    expect(verifyDecisionToken("bk_a", "user_1", undefined)).toBe(false);
+    expect(verifyDecisionToken("bk_a", "user_1", "short")).toBe(false);
   });
 });
 

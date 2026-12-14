@@ -9,7 +9,18 @@ import { Field, Input, NativeSelect } from "@/components/ui/field";
 import { sendJson } from "@/lib/admin-fetch";
 import { ROLE_LABELS, type Role } from "@/lib/permissions";
 
-type Member = { id: string; name: string; email: string; role: Role; active: boolean; clients: number; lastSeen: string | null; hasPassword: boolean };
+type Member = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  active: boolean;
+  title: string | null;
+  notifyBookings: boolean;
+  clients: number;
+  lastSeen: string | null;
+  hasPassword: boolean;
+};
 
 export function TeamManager({ members, selfId }: { members: Member[]; selfId: string }) {
   const router = useRouter();
@@ -26,7 +37,7 @@ export function TeamManager({ members, selfId }: { members: Member[]; selfId: st
     setSent(m.id);
   };
 
-  const update = async (m: Member, change: { role?: Role; active?: boolean }) => {
+  const update = async (m: Member, change: { role?: Role; active?: boolean; notifyBookings?: boolean }) => {
     setBusy(m.id);
     const res = await sendJson(`/api/admin/team/${m.id}`, "PATCH", change);
     setBusy(null);
@@ -46,6 +57,7 @@ export function TeamManager({ members, selfId }: { members: Member[]; selfId: st
             <tr>
               <th scope="col" className="px-5 py-3 font-medium">Member</th>
               <th scope="col" className="px-5 py-3 font-medium">Role</th>
+              <th scope="col" className="px-5 py-3 font-medium">Booking requests</th>
               <th scope="col" className="px-5 py-3 font-medium">Assigned clients</th>
               <th scope="col" className="px-5 py-3 font-medium">Password</th>
               <th scope="col" className="px-5 py-3 font-medium">Last sign-in</th>
@@ -61,7 +73,10 @@ export function TeamManager({ members, selfId }: { members: Member[]; selfId: st
                   <p className="font-medium text-ink">
                     {m.name} {m.id === selfId && <span className="font-normal text-slate">(you)</span>}
                   </p>
-                  <p className="text-slate">{m.email}</p>
+                  <p className="text-slate">
+                    {m.title ? `${m.title} · ` : ""}
+                    {m.email}
+                  </p>
                   {rowError?.id === m.id && (
                     <p role="alert" className="mt-1 text-sm font-medium text-danger">
                       {rowError.text}
@@ -88,6 +103,19 @@ export function TeamManager({ members, selfId }: { members: Member[]; selfId: st
                   ) : (
                     <Badge tone="gray">Deactivated</Badge>
                   )}
+                </td>
+                <td className="px-5 py-3.5">
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-green"
+                      checked={m.notifyBookings}
+                      disabled={!m.active || busy === m.id}
+                      onChange={(e) => update(m, { notifyBookings: e.target.checked })}
+                      aria-label={`Send booking requests to ${m.name}`}
+                    />
+                    <span className="text-slate">{m.notifyBookings ? "Notified" : "Not notified"}</span>
+                  </label>
                 </td>
                 <td className="px-5 py-3.5">{m.clients}</td>
                 <td className="px-5 py-3.5">
@@ -118,7 +146,9 @@ export function TeamManager({ members, selfId }: { members: Member[]; selfId: st
       </div>
       <p className="text-sm text-slate">
         <strong className="text-ink">Owner:</strong> everything, including team, site settings and hours. <strong className="text-ink">Staff:</strong> bookings, inquiries,
-        their assigned clients and article drafts. Deactivating someone signs them out immediately. New members get an email to set their own password; you never see it.
+        their assigned clients and article drafts. <strong className="text-ink">Booking requests:</strong> everyone marked “Notified” gets each new consultation request with
+        their own Confirm / Decline link; whoever confirms first takes the consultation and receives the calendar invitation. Deactivating someone signs them out
+        immediately. New members get an email to set their own password; you never see it.
       </p>
     </div>
   );
@@ -127,7 +157,7 @@ export function TeamManager({ members, selfId }: { members: Member[]; selfId: st
 function AddMember() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [v, setV] = useState({ name: "", email: "", role: "STAFF" as Role });
+  const [v, setV] = useState({ name: "", email: "", role: "STAFF" as Role, title: "", notifyBookings: true });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -141,7 +171,7 @@ function AddMember() {
       setMessage(res.message ?? "Couldn't add.");
       return;
     }
-    setV({ name: "", email: "", role: "STAFF" });
+    setV({ name: "", email: "", role: "STAFF", title: "", notifyBookings: true });
     setErrors({});
     setMessage(null);
     setOpen(false);
@@ -163,12 +193,19 @@ function AddMember() {
           <Field id="t-email" label="Work email" required error={errors.email}>
             <Input id="t-email" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} aria-invalid={!!errors.email} />
           </Field>
+          <Field id="t-title" label="Title" help="Shown to clients once they're assigned, e.g. CPA, Office Manager, Accountant" error={errors.title}>
+            <Input id="t-title" value={v.title} maxLength={40} onChange={(e) => setV({ ...v, title: e.target.value })} aria-invalid={!!errors.title} />
+          </Field>
           <Field id="t-role" label="Role" required>
             <NativeSelect id="t-role" value={v.role} onChange={(e) => setV({ ...v, role: e.target.value as Role })}>
               <option value="STAFF">Staff</option>
               <option value="ADMIN">Owner</option>
             </NativeSelect>
           </Field>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-green" checked={v.notifyBookings} onChange={(e) => setV({ ...v, notifyBookings: e.target.checked })} />
+            Send them every new consultation request to confirm or decline
+          </label>
           {message && (
             <p role="alert" className="text-sm font-medium text-danger">
               {message}

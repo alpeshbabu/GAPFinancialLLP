@@ -28,6 +28,8 @@ export default async function TeamPage() {
           email: u.email,
           role: u.role,
           active: u.active,
+          title: u.title,
+          notifyBookings: u.notifyBookings,
           clients: u._count.assignedClients,
           hasPassword: u.accounts.length > 0,
           lastSeen: u.sessions[0]?.createdAt.toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium" }) ?? null,

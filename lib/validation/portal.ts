@@ -108,8 +108,16 @@ export const teamCreateSchema = z.object({
   name: nameField,
   email: emailField,
   role: z.enum(["ADMIN", "STAFF"]).default("STAFF"),
+  title: optionalText(40),
+  notifyBookings: z.boolean().default(true),
 });
 
 export const teamUpdateSchema = z
-  .object({ name: nameField.optional(), role: z.enum(["ADMIN", "STAFF"]).optional(), active: z.boolean().optional() })
+  .object({
+    name: nameField.optional(),
+    role: z.enum(["ADMIN", "STAFF"]).optional(),
+    active: z.boolean().optional(),
+    title: optionalText(40).nullable(),
+    notifyBookings: z.boolean().optional(),
+  })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change");

@@ -1,5 +1,5 @@
 import { Button, Link, Section, Text } from "@react-email/components";
-import { booking as bookingCopy, bookingRequested, firm, prepareByService, serviceLabel } from "@/content/site";
+import { bookingRequested, firm, prepareByService, serviceLabel } from "@/content/site";
 import { formatSlotWithFirm } from "@/lib/format";
 import type { ServiceSlugEnum } from "@/lib/validation/common";
 import { EmailLayout, button, h1, muted, p } from "./layout";
@@ -13,6 +13,8 @@ export type BookingEmailData = {
   serviceInterest: ServiceSlugEnum;
   meetingUrl: string | null;
   manageUrl: string;
+  /** "Gayatri Patel, CPA": the team member who accepted the request (null while pending). */
+  advisor?: string | null;
 };
 
 function When({ b }: { b: BookingEmailData }) {
@@ -37,7 +39,10 @@ export function BookingConfirmationEmail({ b }: { b: BookingEmailData }) {
   return (
     <EmailLayout preview="Your free consultation with GAP Financial is confirmed">
       <Text style={h1}>You&apos;re booked, {first}.</Text>
-      <Text style={p}>Your free 60-minute consultation about {serviceLabel(b.serviceInterest)} is confirmed.</Text>
+      <Text style={p}>
+        Your free 60-minute consultation about {serviceLabel(b.serviceInterest)} is confirmed.
+        {b.advisor ? ` You'll meet with ${b.advisor}.` : ""}
+      </Text>
       <When b={b} />
       <Meeting url={b.meetingUrl} />
       <Text style={{ ...p, fontWeight: 600, marginBottom: 6 }}>What to prepare</Text>
@@ -126,22 +131,37 @@ export function FirmBookingNoticeEmail({
   kind,
   previousStart,
   reviewUrl,
+  recipientName,
+  assigneeName,
 }: {
   b: FirmBookingData;
-  kind: "new" | "confirmed" | "cancelled" | "rescheduled";
+  /** claimed: another team member accepted the request, so no action is needed. */
+  kind: "new" | "confirmed" | "claimed" | "cancelled" | "rescheduled";
   previousStart?: Date;
-  /** For a rescheduled request that is still awaiting confirmation. */
+  /** For a rescheduled request that is still awaiting confirmation (the recipient's personal link). */
   reviewUrl?: string;
+  recipientName?: string;
+  /** claimed: who took it (name only; b.advisor carries the title too). */
+  assigneeName?: string;
 }) {
   const heading = {
     new: "New consultation booked",
-    confirmed: "Consultation confirmed — invitation attached",
+    confirmed: "You're confirmed for this consultation — invitation attached",
+    claimed: `${assigneeName ?? b.advisor ?? "A team member"} is taking this consultation`,
     cancelled: "Consultation cancelled",
-    rescheduled: reviewUrl ? "Consultation request rescheduled — still awaiting your confirmation" : "Consultation rescheduled",
+    rescheduled: reviewUrl ? "Consultation request rescheduled — still awaiting a decision" : "Consultation rescheduled",
+  }[kind];
+  const intro = {
+    new: null,
+    confirmed: "Accept the attached invitation to block the time on your calendar. The client has received their confirmation and video link.",
+    claimed: "No action needed on your side: the request is confirmed and the calendar invitation went to them.",
+    cancelled: b.advisor ? `This consultation was assigned to ${b.advisor}.` : null,
+    rescheduled: reviewUrl ? "Whoever confirms first takes the consultation." : b.advisor ? `Assigned to ${b.advisor}; an updated invitation is attached.` : null,
   }[kind];
   const rows: [string, string | null | undefined][] = [
     ["When", formatSlotWithFirm(b.slotStart, b.slotEnd, b.firmTimezone, b.firmTimezone)],
     ["Client time zone", b.clientTimezone],
+    ["With", kind === "claimed" ? null : b.advisor],
     ["Name", b.name],
     ["Email", b.email],
     ["Phone", b.phone],
@@ -154,6 +174,8 @@ export function FirmBookingNoticeEmail({
   return (
     <EmailLayout preview={heading}>
       <Text style={h1}>{heading}</Text>
+      {recipientName && <Text style={p}>Hi {recipientName.split(" ")[0]},</Text>}
+      {intro && <Text style={p}>{intro}</Text>}
       {previousStart && (
         <Text style={muted}>Previously: {formatSlotWithFirm(previousStart, previousStart, b.firmTimezone, b.firmTimezone)}</Text>
       )}
@@ -214,8 +236,8 @@ export function BookingDeclinedEmail({ b, rebookUrl }: { b: BookingEmailData; re
   );
 }
 
-/** Firm: a new request to confirm or decline, with one-click review links (FR-9). */
-export function FirmBookingRequestEmail({ b, reviewUrl }: { b: FirmBookingData; reviewUrl: string }) {
+/** Team member: a new request to confirm or decline, with their personal one-click review links (FR-9). */
+export function FirmBookingRequestEmail({ b, reviewUrl, recipientName }: { b: FirmBookingData; reviewUrl: string; recipientName?: string }) {
   const rows: [string, string | null | undefined][] = [
     ["When", formatSlotWithFirm(b.slotStart, b.slotEnd, b.firmTimezone, b.firmTimezone)],
     ["Client time zone", b.clientTimezone],
@@ -231,8 +253,10 @@ export function FirmBookingRequestEmail({ b, reviewUrl }: { b: FirmBookingData; 
   return (
     <EmailLayout preview="New consultation request — please confirm or decline">
       <Text style={h1}>New consultation request</Text>
+      {recipientName && <Text style={p}>Hi {recipientName.split(" ")[0]},</Text>}
       <Text style={p}>
-        The slot is held until you decide. {bookingCopy.advisorName.split(",")[0]}&apos;s calendar invitation is sent when you confirm.
+        The slot is held until someone on the team decides. Whoever confirms first takes the consultation: the client is told who they&apos;ll meet, and the
+        calendar invitation goes to that person. These links are yours — please don&apos;t forward them.
       </Text>
       {rows
         .filter(([, v]) => v)

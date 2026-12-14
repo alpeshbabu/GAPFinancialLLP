@@ -22,6 +22,14 @@ Feature: Booking notifications
     When a booking is requested
     Then "owner@example.com" receives a request notification with the client's details, service interest and confirm and decline links
 
+  Scenario: Every team member on booking alerts gets a personal review link   # US-8.2
+    Given a staff member "haresh@staff.test" named "Haresh Patel" receives booking requests
+    And a staff member "quiet@staff.test" named "Quiet Member" has booking requests turned off
+    When a booking is requested
+    Then "owner@example.com" receives a request notification with the client's details, service interest and confirm and decline links
+    And "haresh@staff.test" receives a request notification with their own confirm link
+    And "quiet@staff.test" receives no request notification
+
   Scenario: 24-hour reminder sent exactly once                # US-8.3
     Given a confirmed booking starts in 24 hours and no reminder was sent
     When the reminder cron runs twice

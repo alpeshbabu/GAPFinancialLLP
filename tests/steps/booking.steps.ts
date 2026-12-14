@@ -2,7 +2,7 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { generateSlots } from "@/lib/booking/slots";
 import { addDays, formatLocalDate, localDateOf, type LocalDate } from "@/lib/booking/tz";
 import { db, FIRM_TZ, Given, nextWeekday, outbox, pacific, Then, When, WEEKDAYS, type CapturedEmail } from "./fixtures";
-import { availability, bookingBody, insertBooking, postBooking } from "./helpers";
+import { availability, bookingBody, insertBooking, ownerId, postBooking, upsertStaff, userIdByEmail } from "./helpers";
 import { decisionTokenFor } from "@/lib/booking/tokens";
 
 // ── page helpers ──
@@ -318,8 +318,10 @@ Then("the event contains no name, email or phone", async ({ world }) => {
 
 // ── FR-8 Notifications ──
 /** Confirms a PENDING request the way the firm does from its alert email: POST to the decision endpoint with the review token. */
+/** The owner confirms from their personal review link (so the booking is assigned to them). */
 async function firmConfirms(request: APIRequestContext, bookingId: string) {
-  const res = await request.post(`/api/bookings/${bookingId}/decision`, { data: { token: decisionTokenFor(bookingId), action: "confirm" } });
+  const userId = await ownerId();
+  const res = await request.post(`/api/bookings/${bookingId}/decision`, { data: { token: decisionTokenFor(bookingId, userId), userId, action: "confirm" } });
   expect(res.status()).toBe(200);
 }
 
@@ -408,14 +410,37 @@ Given("BOOKING_NOTIFY_EMAILS is {string}", async ({}, email: string) => {
   expect(email).toBe("owner@example.com"); // configured in playwright.config.ts serverEnv
 });
 
+Given("a staff member {string} named {string} receives booking requests", async ({}, email: string, name: string) => {
+  await upsertStaff(email, name, { title: "Accountant", notifyBookings: true });
+});
+
+Given("a staff member {string} named {string} has booking requests turned off", async ({}, email: string, name: string) => {
+  await upsertStaff(email, name, { notifyBookings: false });
+});
+
+Then("{string} receives a request notification with their own confirm link", async ({ world }, email: string) => {
+  const mail = await outbox.waitFor((m) => m.to.includes(email) && m.tag === "firm-booking-request");
+  const theirs = await userIdByEmail(email);
+  const owner = await ownerId();
+  expect(mail.to).toEqual([email]); // one personal email per member, never a shared one
+  expect(mail.text).toMatch(new RegExp(`/book/review/${world.bookingId}\\?u=${theirs}&t=[A-Za-z0-9_-]+&action=confirm`));
+  expect(mail.text).not.toContain(`u=${owner}&`);
+});
+
+Then("{string} receives no request notification", async ({}, email: string) => {
+  // The owner's copy has already arrived (asserted above), so the outbox is settled for this request.
+  expect(outbox.to(email, "firm-booking-request")).toHaveLength(0);
+});
+
 Then("{string} receives a request notification with the client's details, service interest and confirm and decline links", async ({ world }, email: string) => {
   const mail = await outbox.waitFor((m) => m.to.includes(email) && m.tag === "firm-booking-request");
   expect(mail.text).toContain("Notify Client");
   expect(mail.text).toContain(world.email!);
   expect(mail.text).toContain("Acme Widgets");
   expect(mail.text).toContain("Payroll");
-  expect(mail.text).toMatch(new RegExp(`/book/review/${world.bookingId}\\?t=[A-Za-z0-9_-]+&action=confirm`));
-  expect(mail.text).toMatch(new RegExp(`/book/review/${world.bookingId}\\?t=[A-Za-z0-9_-]+&action=decline`));
+  const owner = await ownerId();
+  expect(mail.text).toMatch(new RegExp(`/book/review/${world.bookingId}\\?u=${owner}&t=[A-Za-z0-9_-]+&action=confirm`));
+  expect(mail.text).toMatch(new RegExp(`/book/review/${world.bookingId}\\?u=${owner}&t=[A-Za-z0-9_-]+&action=decline`));
   expect(mail.attachments).toHaveLength(0);
 });
 

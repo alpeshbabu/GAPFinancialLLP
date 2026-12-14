@@ -102,9 +102,9 @@ export function manageUrl(bookingId: string): string {
 export function icsUrl(bookingId: string): string {
   return `${siteUrl()}/api/bookings/${bookingId}/ics?t=${manageTokenFor(bookingId)}`;
 }
-/** Firm review page for a PENDING request (confirm / decline without signing in). */
-export function reviewUrl(bookingId: string): string {
-  return `${siteUrl()}/book/review/${bookingId}?t=${decisionTokenFor(bookingId)}`;
+/** A team member's personal review page for a PENDING request (confirm / decline without signing in). */
+export function reviewUrl(bookingId: string, userId: string): string {
+  return `${siteUrl()}/book/review/${bookingId}?u=${encodeURIComponent(userId)}&t=${decisionTokenFor(bookingId, userId)}`;
 }
 
 export type CreateResult =
@@ -169,9 +169,12 @@ export async function cancelBooking(id: string, by: "CLIENT" | "ADMIN", reason: 
   return prisma.booking.findUnique({ where: { id } });
 }
 
-/** The firm confirms a PENDING request (FR-9). Null when it is no longer pending. */
-export async function confirmBooking(id: string, now: Date): Promise<Booking | null> {
-  const res = await prisma.booking.updateMany({ where: { id, status: "PENDING" }, data: { status: "CONFIRMED", confirmedAt: now } });
+/**
+ * A team member confirms a PENDING request (FR-9): the booking is assigned to them and they get the
+ * calendar invitation. Null when it is no longer pending (someone else decided first).
+ */
+export async function confirmBooking(id: string, assignedToId: string, now: Date): Promise<Booking | null> {
+  const res = await prisma.booking.updateMany({ where: { id, status: "PENDING" }, data: { status: "CONFIRMED", confirmedAt: now, assignedToId } });
   if (res.count === 0) return null;
   return prisma.booking.findUnique({ where: { id } });
 }

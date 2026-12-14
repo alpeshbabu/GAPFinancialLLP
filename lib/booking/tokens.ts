@@ -28,16 +28,17 @@ export function hashToken(token: string): string {
 }
 
 /**
- * Decision token for the firm's review link (confirm / decline a PENDING request without signing
- * in): HMAC-SHA256(secret, "decide:" + bookingId). Verified by recomputation, never stored.
+ * Decision token for a team member's review link (confirm / decline a PENDING request without
+ * signing in): HMAC-SHA256(secret, "decide:" + bookingId + ":" + userId). Bound to the recipient,
+ * so the booking is assigned to whoever confirms. Verified by recomputation, never stored.
  */
-export function decisionTokenFor(bookingId: string): string {
-  return createHmac("sha256", secret()).update(`decide:${bookingId}`).digest("base64url");
+export function decisionTokenFor(bookingId: string, userId: string): string {
+  return createHmac("sha256", secret()).update(`decide:${bookingId}:${userId}`).digest("base64url");
 }
 
-export function verifyDecisionToken(bookingId: string, token: string | undefined): boolean {
-  if (!token) return false;
-  const expected = Buffer.from(decisionTokenFor(bookingId));
+export function verifyDecisionToken(bookingId: string, userId: string | undefined, token: string | undefined): boolean {
+  if (!token || !userId) return false;
+  const expected = Buffer.from(decisionTokenFor(bookingId, userId));
   const given = Buffer.from(token);
   return given.length === expected.length && timingSafeEqual(given, expected);
 }

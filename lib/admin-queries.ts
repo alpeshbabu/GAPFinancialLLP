@@ -15,6 +15,7 @@ export async function listAdminBookings({ scope, status, q }: { scope: BookingSc
   if (q) where.OR = [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }];
   return prisma.booking.findMany({
     where,
+    include: { assignedTo: { select: { id: true, name: true, title: true } } },
     orderBy: { slotStart: scope === "past" || scope === "cancelled" ? "desc" : "asc" },
     take: 200,
   });

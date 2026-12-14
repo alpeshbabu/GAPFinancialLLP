@@ -1,6 +1,7 @@
 import type { APIRequestContext } from "@playwright/test";
-import { manageTokenFor, hashToken, generateBookingId } from "@/lib/booking/tokens";
+import { decisionTokenFor, manageTokenFor, hashToken, generateBookingId } from "@/lib/booking/tokens";
 import { issueFormToken, type FormScope } from "@/lib/form-token";
+import { E2E } from "../../playwright.config";
 import { db } from "./fixtures";
 
 /** A valid form-timing token that is already old enough to pass the minimum-age check. */
@@ -47,6 +48,29 @@ export async function insertBooking(slotStart: Date, opts: { email?: string; nam
     },
   });
   return { id, token };
+}
+
+/** Id of the seeded owner (ADMIN_EMAILS). */
+export async function ownerId(): Promise<string> {
+  return (await db().user.findUniqueOrThrow({ where: { email: E2E.admin }, select: { id: true } })).id;
+}
+
+export async function userIdByEmail(email: string): Promise<string> {
+  return (await db().user.findUniqueOrThrow({ where: { email }, select: { id: true } })).id;
+}
+
+/** A team member's personal review link for a request (what their alert email carries). */
+export function reviewPath(bookingId: string, userId: string, action?: "confirm" | "decline"): string {
+  return `/book/review/${bookingId}?u=${userId}&t=${decisionTokenFor(bookingId, userId)}${action ? `&action=${action}` : ""}`;
+}
+
+/** Staff emails must end in @staff.test so the Before hook removes them again. */
+export async function upsertStaff(email: string, name: string, opts: { title?: string; notifyBookings?: boolean } = {}) {
+  return db().user.upsert({
+    where: { email },
+    update: { name, title: opts.title ?? null, notifyBookings: opts.notifyBookings ?? true, active: true, role: "STAFF" },
+    create: { email, name, title: opts.title ?? null, notifyBookings: opts.notifyBookings ?? true, emailVerified: true, role: "STAFF" },
+  });
 }
 
 export async function availability(request: APIRequestContext, from: string, to: string) {

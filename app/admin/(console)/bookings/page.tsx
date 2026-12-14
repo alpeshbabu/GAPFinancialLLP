@@ -2,7 +2,9 @@ import Link from "next/link";
 import { BookingsTable } from "@/components/admin/bookings-table";
 import { toAdminBooking } from "@/lib/admin-api";
 import { listAdminBookings, pendingRequestCount, type BookingScope } from "@/lib/admin-queries";
+import { currentAdmin } from "@/lib/admin-session";
 import { getSettings } from "@/lib/booking/service";
+import { assignableMembers, memberLabel } from "@/lib/booking/team";
 import { clientIdsByEmail } from "@/lib/clients";
 import { cn } from "@/lib/cn";
 
@@ -18,7 +20,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
   const scope = (TABS.find((t) => t.scope === sp.scope)?.scope ?? "upcoming") as BookingScope;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 120) : undefined;
   const now = new Date();
-  const [rows, settings, pending] = await Promise.all([listAdminBookings({ scope, q }, now), getSettings(), pendingRequestCount()]);
+  const [rows, settings, pending, team, admin] = await Promise.all([listAdminBookings({ scope, q }, now), getSettings(), pendingRequestCount(), assignableMembers(), currentAdmin()]);
   const [bookings, clientIds] = await Promise.all([Promise.all(rows.map((b) => toAdminBooking(b, now))), clientIdsByEmail(rows.map((b) => b.email))]);
 
   return (
@@ -53,7 +55,15 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/ad
           </button>
         </form>
       </div>
-      <BookingsTable bookings={bookings} scope={scope} firmTimezone={settings.timezone} initialOpenId={typeof sp.id === "string" ? sp.id : undefined} clientIds={clientIds} />
+      <BookingsTable
+        bookings={bookings}
+        scope={scope}
+        firmTimezone={settings.timezone}
+        initialOpenId={typeof sp.id === "string" ? sp.id : undefined}
+        clientIds={clientIds}
+        team={team.map((m) => ({ id: m.id, label: memberLabel(m) }))}
+        selfId={admin.userId}
+      />
     </div>
   );
 }

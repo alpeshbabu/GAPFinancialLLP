@@ -23,7 +23,8 @@ test.beforeAll(async () => {
   await db.booking.create({
     data: { id, slotStart, slotEnd: new Date(slotStart.getTime() + 3_600_000), activeSlotKey: slotStart.toISOString(), status: "PENDING", name: "Axe Request", email: "axe.request@example.com", serviceInterest: "PAYROLL", clientTimezone: "America/Los_Angeles", manageTokenHash: hashToken(manageTokenFor(id)), emailStatus: "SENT" },
   });
-  reviewUrl = `/book/review/${id}?t=${decisionTokenFor(id)}`;
+  const owner = (await db.user.findUniqueOrThrow({ where: { email: E2E.admin }, select: { id: true } })).id;
+  reviewUrl = `/book/review/${id}?u=${owner}&t=${decisionTokenFor(id, owner)}`;
   await db.$disconnect();
 });
 

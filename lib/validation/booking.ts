@@ -58,6 +58,8 @@ export const manageCancelSchema = z.object({ reason: z.string().trim().max(500).
 
 /** POST /api/bookings/{id}/decision — the firm confirms or declines a PENDING request via its review link. */
 export const decisionSchema = z.object({
+  /** The team member whose review link this is; the token is bound to them. */
+  userId: z.string().min(1).max(64),
   token: z.string().min(43).max(64),
   action: z.enum(["confirm", "decline"]),
   reason: z.string().trim().max(500).optional(),

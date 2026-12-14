@@ -104,7 +104,7 @@ Before(async () => {
   await p.siteSettings.deleteMany({});
   // Keep only seeded admins (ADMIN_EMAILS); drop staff created by admin-portal scenarios.
   await p.user.deleteMany({ where: { email: { endsWith: "@staff.test" } } });
-  await p.user.updateMany({ data: { active: true, role: "ADMIN" } });
+  await p.user.updateMany({ data: { active: true, role: "ADMIN", notifyBookings: true } });
   const owner = await p.user.findUnique({ where: { email: E2E.admin } });
   if (owner) await setUserPassword(p, owner.id, E2E.password);
   await p.blackoutPeriod.deleteMany({});

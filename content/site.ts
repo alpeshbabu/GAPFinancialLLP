@@ -13,7 +13,20 @@ export const firm = {
   email: "support@gapfllp.com",
   phone: "(909) 223-4644",
   phoneHref: "tel:+19092234644",
-  location: "Calabasas, CA", // Q4 — city-only per recommendation
+  // Q4 resolved 2026-12-13: business address published on the site, in structured data and in email footers.
+  address: {
+    unit: "Suite 2A",
+    street: "1101 N Mattis Ave",
+    city: "Champaign",
+    region: "IL",
+    postalCode: "61821",
+    country: "US",
+  },
+  /** Address on two lines, for the footer and contact page. */
+  addressLines: ["Suite 2A, 1101 N Mattis Ave", "Champaign, IL 61821"],
+  /** Address on one line, for emails and plain text. */
+  addressText: "Suite 2A, 1101 N Mattis Ave, Champaign, IL 61821",
+  location: "Champaign, IL",
   serviceArea: "Serving clients nationwide, remotely",
   hours: "Mon–Fri, 9:00 AM – 5:00 PM Pacific",
   replyPromise: "We reply within one business day.",

@@ -25,7 +25,7 @@ Header: Logo · Services ▾ (6) · Industries ▾ (7) · About · Insights · C
 ├── /book ─ /book/requested ─ /book/manage/{token} ─ /book/review/{id} (firm, token-gated)
 ├── /privacy · /terms · /disclaimer · /accessibility
 └── /admin (noindex) ─ /admin/sign-in · /admin/bookings · /admin/availability · /admin/inquiries
-Footer: services list · industries list · company links · contact · legal links · licensing statement
+Footer: services list · industries list · company links · contact (email, phone, business address) · legal links · licensing statement
 ```
 
 ## 3. Screen Inventory

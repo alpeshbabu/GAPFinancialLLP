@@ -6,6 +6,7 @@ Feature: Compliance, legal pages, SEO and analytics
     When I open any public page
     Then the footer links to Privacy, Terms, Disclaimer and Accessibility
     And the footer shows the firm licensing statement
+    And the footer shows the business address
 
   Scenario: Disclaimer states the engagement boundary         # US-11.1
     When I open "/disclaimer"

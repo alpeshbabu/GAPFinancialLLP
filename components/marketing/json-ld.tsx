@@ -22,7 +22,14 @@ export function organizationJsonLd(contact: { email: string; phone: string } = {
     email: contact.email,
     telephone: contact.phone,
     areaServed: { "@type": "Country", name: "United States" },
-    address: { "@type": "PostalAddress", addressLocality: "Calabasas", addressRegion: "CA", addressCountry: "US" },
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: `${firm.address.street}, ${firm.address.unit}`,
+      addressLocality: firm.address.city,
+      addressRegion: firm.address.region,
+      postalCode: firm.address.postalCode,
+      addressCountry: firm.address.country,
+    },
     knowsLanguage: about.languages,
     founder: { "@id": `${siteUrl()}/about#principal` },
   };

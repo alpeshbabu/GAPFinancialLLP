@@ -49,7 +49,14 @@ export default async function ContactPage() {
                 </li>
                 <li className="flex gap-3">
                   <MapPin className="mt-0.5 size-4 text-green" aria-hidden />
-                  {firm.location} · {firm.serviceArea}
+                  <address className="not-italic" data-testid="contact-address">
+                    {firm.addressLines.map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                    <span className="block text-slate">{firm.serviceArea}</span>
+                  </address>
                 </li>
               </ul>
             </div>

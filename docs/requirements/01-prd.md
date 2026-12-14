@@ -126,7 +126,7 @@ The firm is new, with no web presence, brand, or way to collect leads. Prospects
 | Q1 | Domain name? | Register `gapfinancial.com` or a variant (`gapfinancialcpa.com`) before build; needed for email (SPF/DKIM) and SEO. |
 | Q2 | Should Alpesh appear on the About page as a (non-CPA) partner? | Optional. If listed, describe as "Partner, Operations & Technology", never with CPA-type titles. Confirm CBA rules for non-licensee owners on firm materials. |
 | Q3 | Show starting prices or packages? | Not at launch; add a "How pricing works" section (fixed monthly fee, scoped after consult). |
-| Q4 | Physical address on site? | Use a registered-agent/mailing address or city-only ("Calabasas, CA · Serving clients nationwide"). Confirm CBA address-disclosure needs. |
+| Q4 | Physical address on site? | **Resolved 2026-12-13:** business address is Suite 2A, 1101 N Mattis Ave, Champaign, IL 61821 (`firm.address` in `content/site.ts`). Shown in the footer, on Contact, in `PostalAddress` structured data and in every email footer. The firm still serves clients nationwide, remotely. |
 | Q5 | Which practice-management portal later (TaxDome / Karbon / Canopy)? | Decide in Phase 3; doesn't block Release 1. |
 | Q6 | Should the booking form collect a few qualification fields (annual revenue band, entity type)? | Yes, optional dropdowns. They help prep the call and cost little friction. Included as optional fields in the spec. |
 | Q7 | Logo / brand assets exist? | If not, Phase 0 includes a simple wordmark (with "GAP" set in the serif) and a color system. |

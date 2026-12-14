@@ -26,6 +26,8 @@ export function EmailLayout({ preview, children }: { preview: string; children: 
           <Text style={{ fontSize: 12, color: brand.slate, lineHeight: "18px", margin: 0 }}>
             © {firm.legalName} · {firm.licensingStatement}
             <br />
+            {firm.addressText}
+            <br />
             {firm.serviceArea}. Please don&apos;t reply with SSNs, tax IDs or account numbers.
           </Text>
         </Container>

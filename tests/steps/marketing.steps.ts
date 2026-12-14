@@ -303,6 +303,12 @@ Then("the footer shows the firm licensing statement", async ({ page }) => {
   await expect(page.getByTestId("licensing-statement")).toContainText("Licensed by the California Board of Accountancy");
 });
 
+Then("the footer shows the business address", async ({ page }) => {
+  const address = page.getByTestId("footer-address");
+  await expect(address).toContainText("Suite 2A, 1101 N Mattis Ave");
+  await expect(address).toContainText("Champaign, IL 61821");
+});
+
 Then("it states that no accountant-client relationship exists until an engagement letter is signed", async ({ page }) => {
   await expect(page.locator("main")).toContainText(/No accountant.client relationship exists[\s\S]*engagement letter has been signed/i);
 });

@@ -14,7 +14,14 @@ export function SiteFooter({ settings }: { settings: PublicSiteSettings }) {
         <div className="lg:col-span-1">
           <Logo inverse />
           <p className="mt-4 text-sm leading-relaxed text-white/75">{firm.serviceArea}.</p>
-          <p className="mt-4 flex flex-col items-start text-sm">
+          <address className="mt-4 text-sm not-italic leading-relaxed text-white/75" data-testid="footer-address">
+            {firm.addressLines.map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </address>
+          <p className="mt-3 flex flex-col items-start text-sm">
             <a href={`mailto:${settings.email}`} className="inline-block py-1 hover:text-white">
               {settings.email}
             </a>

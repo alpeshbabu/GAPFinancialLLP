@@ -23,7 +23,7 @@ IDs are stable everywhere: `FR-n` features, `US-n.m` stories, `SCR-n` screens, `
 
 ## 2. Stack & conventions
 
-Next.js 16 App Router · React 19 · TypeScript strict · Tailwind 4 + shadcn/ui · MDX content · Neon Postgres + Prisma 7.10 (client generated to `lib/generated/prisma`, Neon driver adapter) · Better Auth magic link (admin only) · Resend + React Email · Turnstile · Upstash rate limit · Vercel (hosting, cron, analytics) · Vitest · Playwright + playwright-bdd. Details: `06-tech-stack.md`.
+Next.js 16 App Router · React 19 · TypeScript strict · Tailwind 4 + shadcn/ui · MDX content · Neon Postgres + Prisma 7.10 (client generated to `lib/generated/prisma`, Neon driver adapter) · Better Auth magic link (admin only) · Resend + React Email · native spam checks (Turnstile optional) · rate limit (Upstash or Postgres) · Vercel (hosting, cron, analytics) · Vitest · Playwright + playwright-bdd. Details: `06-tech-stack.md`.
 
 **Conventions**
 - Server Components by default. Add `"use client"` only for interactive pieces (nav menu, booking calendar/forms, admin tables).

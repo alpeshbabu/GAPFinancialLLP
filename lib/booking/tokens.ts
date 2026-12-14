@@ -1,10 +1,12 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
-function secret(): string {
+/** Server signing secret shared by manage tokens and form-timing tokens (lib/form-token.ts). */
+export function signingSecret(): string {
   const s = process.env.MANAGE_TOKEN_SECRET ?? process.env.BETTER_AUTH_SECRET;
   if (!s) throw new Error("MANAGE_TOKEN_SECRET or BETTER_AUTH_SECRET must be set");
   return s;
 }
+const secret = signingSecret;
 
 /** Random, URL-safe booking id (used before insert so the token can be derived). */
 export function generateBookingId(): string {

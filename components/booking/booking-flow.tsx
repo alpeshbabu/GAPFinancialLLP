@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { booking as copy, sensitiveNotice } from "@/content/site";
 import { TurnstileField } from "@/components/marketing/turnstile-field";
+import { useFormToken } from "@/components/marketing/use-form-token";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { describedBy, Field, Input, NativeSelect, Textarea } from "@/components/ui/field";
@@ -59,6 +60,7 @@ export function BookingFlow({
   const [live, setLive] = useState("");
   const [token, setToken] = useState("");
   const [captchaKey, setCaptchaKey] = useState(0);
+  const formToken = useFormToken("booking");
   const step1Heading = useRef<HTMLHeadingElement>(null);
   const step2Heading = useRef<HTMLHeadingElement>(null);
 
@@ -116,7 +118,7 @@ export function BookingFlow({
     const res = await fetch("/api/bookings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...values, slotStart: selected, clientTimezone: timeZone, turnstileToken: token }),
+      body: JSON.stringify({ ...values, slotStart: selected, clientTimezone: timeZone, formToken: await formToken.get(), turnstileToken: token }),
     }).catch(() => null);
 
     if (res?.status === 201) {
@@ -137,6 +139,7 @@ export function BookingFlow({
     setToken("");
     const body = (await res?.json().catch(() => null)) as { error?: { code: string; message: string; fields?: Record<string, string> } } | null;
     const code = body?.error?.code;
+    if (code === "CAPTCHA_FAILED") void formToken.refresh();
     if (code === "SLOT_TAKEN" || code === "SLOT_UNAVAILABLE") {
       // Back to step 1, keep inputs, refresh slots (04 §5 flow 2).
       setSelected(null);

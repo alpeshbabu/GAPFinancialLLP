@@ -20,8 +20,8 @@
 | Calendar files | `ics` npm package | 3.x | Generates RFC 5545 invites | Default |
 | Dates/TZ | `date-fns` + `@date-fns/tz` | 4.x / 1.x | Correct IANA TZ + DST math | Default |
 | Forms | react-hook-form + `@hookform/resolvers` + Zod | 7.x / 5.x / 4.x | Shared client/server validation | Default |
-| Bot protection | Cloudflare Turnstile (`@marsidev/react-turnstile`) | latest | Privacy-friendly CAPTCHA | Default |
-| Rate limiting | Upstash Redis + `@upstash/ratelimit` | latest | Serverless-friendly rate limiting | Default |
+| Bot protection | Native: honeypot + signed form-timing token + Postgres rate limit (`lib/bot-check.ts`); Cloudflare Turnstile (`@marsidev/react-turnstile`) optional | — | No third-party dependency; Turnstile can be switched on by setting its keys | Default |
+| Rate limiting | Upstash Redis + `@upstash/ratelimit` (optional); else the `RateLimitHit` table | latest | Serverless-friendly rate limiting without an extra service | Default |
 | Analytics | `@vercel/analytics`, `@vercel/speed-insights` | latest | Cookieless, no consent banner needed | Default |
 | Unit tests | Vitest | 5.x | Fast TS tests for slot engine and validators | Default |
 | E2E / acceptance | Playwright + `playwright-bdd` | 1.65.x / 9.x | Runs `tests/*.feature` Gherkin directly | Default |
@@ -51,7 +51,7 @@ gap-financial-web/
 ├── emails/                       # React Email templates
 ├── lib/
 │   ├── booking/                  # slots.ts (pure), rules.ts, tz.ts, tokens.ts, service.ts (DB orchestration)
-│   ├── db.ts  auth.ts  email.ts  ics.ts  turnstile.ts  rate-limit.ts  analytics.ts  validation/
+│   ├── db.ts  auth.ts  email.ts  ics.ts  bot-check.ts  form-token.ts  turnstile.ts  rate-limit.ts  analytics.ts  validation/
 ├── prisma/schema.prisma  prisma/seed.ts  prisma.config.ts   # v7 config: schema path, migrations, DIRECT_URL
 ├── tests/                        # *.feature (from requirements) + steps/ + unit/
 ├── middleware.ts  next.config.ts  vercel.json  .env.example
@@ -72,8 +72,9 @@ gap-financial-web/
 | `BOOKING_NOTIFY_EMAILS` | Comma-separated firm recipients for booking/inquiry alerts |
 | `MEETING_URL` | Default video meeting link (R1) |
 | `NEXT_PUBLIC_SITE_URL` | Canonical site URL for metadata/sitemap |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Turnstile keys (use Cloudflare test keys locally) |
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Rate limiting |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Optional. Turnstile keys; empty = native spam checks only |
+| `FORM_TOKEN_MIN_MS` | Optional. Minimum age of a form-timing token (default 3000; e2e uses 0) |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional. Rate limiting; empty = `RateLimitHit` table |
 | `CRON_SECRET` | Bearer token for `/api/cron/*` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `TOKEN_ENCRYPTION_KEY` | Phase 2 Google Calendar |
 
@@ -81,7 +82,7 @@ gap-financial-web/
 
 ```bash
 pnpm install
-cp .env.example .env.local            # fill values (Turnstile test keys OK locally)
+cp .env.example .env.local            # fill values (Turnstile keys optional)
 pnpm prisma migrate dev               # create schema
 pnpm prisma db seed                   # BookingSettings + default Mon–Fri 9–12,13–17 PT rules
 pnpm dev                              # http://localhost:3000
@@ -99,5 +100,5 @@ pnpm build                            # production build (validates all MDX fron
 - All route handlers using Prisma run on the **Node runtime** (not Edge).
 - Prisma 7: the client is generated to `lib/generated/prisma` (import from there, not `@prisma/client`); `lib/db.ts` builds a singleton `new PrismaClient({ adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }) })`.
 - Vercel Cron: hourly schedule needs a Pro plan for sub-daily crons. On Hobby, run a daily cron that reminds every un-reminded booking starting in the next 36 h, or upgrade (see risk R-12).
-- E2E tests run against a dedicated Neon branch / local Postgres, with Resend in test mode (or an email-capture mock) and Turnstile test keys.
+- E2E tests run against a dedicated Neon branch / local Postgres, with Resend in test mode (or an email-capture mock) and `FORM_TOKEN_MIN_MS=0` so scenarios can submit forms immediately.
 - California-specific compliance (CBA advertising, CCPA) constrains content, not technology.

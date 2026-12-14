@@ -39,6 +39,8 @@ const serverEnv = {
   EMAIL_TEST_HOOKS: "1",
   TURNSTILE_SECRET_KEY: "",
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
+  // Form-timing tokens normally need to be ≥ 3 s old; scenarios submit faster than that.
+  FORM_TOKEN_MIN_MS: "0",
   UPSTASH_REDIS_REST_URL: "",
   UPSTASH_REDIS_REST_TOKEN: "",
   CRON_SECRET: E2E.cronSecret,

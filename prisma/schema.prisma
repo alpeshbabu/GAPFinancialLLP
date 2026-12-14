@@ -350,3 +350,15 @@ model CalendarConnection {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
+
+// ───────────── Rate limiting (NFR-5): per-IP sliding window, used when Upstash isn't configured ─────────────
+
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  bucket    String // "bookings" | "inquiries"
+  keyHash   String // SHA-256 prefix of the client IP (never the raw IP)
+  createdAt DateTime @default(now())
+
+  @@index([bucket, keyHash, createdAt])
+  @@index([createdAt])
+}

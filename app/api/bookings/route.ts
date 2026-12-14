@@ -2,8 +2,8 @@ import { after, NextResponse } from "next/server";
 import { apiError, clientIp, readJson, validationError } from "@/lib/api";
 import { createBooking, icsUrl, manageUrl } from "@/lib/booking/service";
 import { sendBookingCreated } from "@/lib/booking/notifications";
+import { BOT_CHECK_MESSAGES, botCheck } from "@/lib/bot-check";
 import { rateLimit } from "@/lib/rate-limit";
-import { verifyTurnstile } from "@/lib/turnstile";
 import { bookingCreateSchema } from "@/lib/validation/booking";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ const MESSAGES = {
 
 export async function POST(req: Request) {
   const ip = clientIp(req);
-  // 1. Rate limit, then Turnstile.
+  // 1. Rate limit, then the spam checks (honeypot, form-timing token, Turnstile if configured).
   if (!(await rateLimit("bookings", ip))) return apiError(429, "RATE_LIMITED", "Too many attempts, please try again shortly.");
 
   const body = await readJson(req);
@@ -24,9 +24,12 @@ export async function POST(req: Request) {
   if (!parsed.success) return validationError(parsed.error);
   const input = parsed.data;
 
-  // Honeypot filled → treated as a failed bot check; nothing is stored.
-  if (input.website || !(await verifyTurnstile(input.turnstileToken, ip))) {
-    return apiError(400, "CAPTCHA_FAILED", "We couldn't verify you're human. Please try again.");
+  // Honeypot filled → treated as a failed spam check; nothing is stored.
+  if (input.website) return apiError(400, "CAPTCHA_FAILED", BOT_CHECK_MESSAGES.invalid);
+  const bot = await botCheck("booking", { formToken: input.formToken, turnstileToken: input.turnstileToken, ip });
+  if (!bot.ok) {
+    console.log(JSON.stringify({ level: "info", event: "spam_check_failed", scope: "booking", reason: bot.reason }));
+    return apiError(400, "CAPTCHA_FAILED", bot.message);
   }
 
   // 3–5. Re-validate slot, per-email limit, insert with unique activeSlotKey.

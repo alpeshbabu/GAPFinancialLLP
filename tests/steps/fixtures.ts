@@ -97,6 +97,7 @@ Before(async () => {
   const p = db();
   await p.booking.deleteMany({});
   await p.inquiry.deleteMany({});
+  await p.rateLimitHit.deleteMany({});
   await p.clientActivity.deleteMany({});
   await p.client.deleteMany({});
   await p.insight.deleteMany({});

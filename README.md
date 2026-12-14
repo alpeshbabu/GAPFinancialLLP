@@ -6,7 +6,7 @@ consultation-booking system with an admin console. Built from the spec in
 
 ## Stack
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · MDX content · Prisma 7 + Postgres (Neon in prod) ·
-Better Auth magic link · Resend + React Email · Cloudflare Turnstile · Upstash rate limiting · Vitest · Playwright + playwright-bdd.
+Better Auth magic link · Resend + React Email · native spam checks (honeypot, form-timing token; Turnstile optional) · rate limiting (Upstash or Postgres) · Vitest · Playwright + playwright-bdd.
 
 ## Run locally
 ```bash
@@ -26,8 +26,8 @@ Local fallbacks (no third-party accounts needed):
 - **Admin sign-in:** email + password at `/admin/sign-in`. Give an owner a first password with
   `pnpm admin:set-password owner@example.com` (prints a generated passphrase once). New team members are added on
   the Team page and get an email to set their own password; "Forgot your password?" sends a 1-hour reset link.
-- **Turnstile:** with `TURNSTILE_SECRET_KEY` empty, verification is skipped outside production (fails closed in production).
-- **Rate limiting:** without Upstash vars, an in-memory limiter is used (single instance only).
+- **Spam checks:** every booking/contact submission must carry a signed form-timing token from `GET /api/form-token` that is at least 3 s and at most 2 h old (`FORM_TOKEN_MIN_MS` overrides the minimum; e2e sets it to 0), plus an empty honeypot. Turnstile is optional: with `TURNSTILE_SECRET_KEY` empty it is skipped everywhere.
+- **Rate limiting:** without Upstash vars, a sliding window in the `RateLimitHit` table (5/min per IP, IPs stored hashed).
 
 ## Test
 ```bash

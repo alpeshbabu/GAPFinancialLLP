@@ -6,8 +6,8 @@ import { apiError, clientIp, readJson, siteUrl, validationError } from "@/lib/ap
 import { hashIp } from "@/lib/booking/tokens";
 import { prisma } from "@/lib/db";
 import { firmRecipients, sendEmail } from "@/lib/email";
+import { botCheck } from "@/lib/bot-check";
 import { rateLimit } from "@/lib/rate-limit";
-import { verifyTurnstile } from "@/lib/turnstile";
 import { inquiryCreateSchema } from "@/lib/validation/inquiry";
 
 export const dynamic = "force-dynamic";
@@ -23,8 +23,10 @@ export async function POST(req: Request) {
   // Honeypot: silently accept, store nothing, send nothing.
   if (input.website) return NextResponse.json({ ok: true }, { status: 201 });
 
-  if (!(await verifyTurnstile(input.turnstileToken, ip))) {
-    return apiError(400, "CAPTCHA_FAILED", "We couldn't verify you're human. Please try again.");
+  const bot = await botCheck("inquiry", { formToken: input.formToken, turnstileToken: input.turnstileToken, ip });
+  if (!bot.ok) {
+    console.log(JSON.stringify({ level: "info", event: "spam_check_failed", scope: "inquiry", reason: bot.reason }));
+    return apiError(400, "CAPTCHA_FAILED", bot.message);
   }
 
   const inquiry = await prisma.inquiry.create({

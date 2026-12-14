@@ -25,3 +25,9 @@ Feature: Contact and inquiry form
     When the inquiry is submitted
     Then the API responds 201
     And no inquiry is stored and no email is sent
+
+  Scenario: Forged spam-check token is rejected               # US-6.1 (unhappy path)
+    Given the spam-check token is forged
+    When the inquiry is submitted
+    Then the API responds 400
+    And no inquiry is stored and no email is sent

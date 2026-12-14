@@ -10,6 +10,7 @@ import { describedBy, Field, Input, NativeSelect, Textarea } from "@/components/
 import { track } from "@/lib/analytics";
 import { inquiryFormSchema, type InquiryForm } from "@/lib/validation/inquiry";
 import { TurnstileField } from "./turnstile-field";
+import { useFormToken } from "./use-form-token";
 
 type Status = { kind: "idle" } | { kind: "success" } | { kind: "error"; message: string };
 
@@ -17,6 +18,7 @@ export function ContactForm({ services, siteKey }: { services: { value: string; 
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [token, setToken] = useState("");
   const [captchaKey, setCaptchaKey] = useState(0);
+  const formToken = useFormToken("inquiry");
   const {
     register,
     handleSubmit,
@@ -33,7 +35,7 @@ export function ContactForm({ services, siteKey }: { services: { value: string; 
     const res = await fetch("/api/inquiries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...values, turnstileToken: token }),
+      body: JSON.stringify({ ...values, formToken: await formToken.get(), turnstileToken: token }),
     }).catch(() => null);
     if (res?.status === 201) {
       track("contact_submitted", { service: values.serviceInterest });
@@ -43,6 +45,7 @@ export function ContactForm({ services, siteKey }: { services: { value: string; 
     setCaptchaKey((k) => k + 1);
     setToken("");
     const body = (await res?.json().catch(() => null)) as { error?: { code: string; message: string; fields?: Record<string, string> } } | null;
+    if (body?.error?.code === "CAPTCHA_FAILED") void formToken.refresh();
     if (res?.status === 429) return setStatus({ kind: "error", message: "Too many attempts, please try again shortly." });
     if (body?.error?.fields) {
       for (const [k, v] of Object.entries(body.error.fields)) setError(k as keyof InquiryForm, { message: v });

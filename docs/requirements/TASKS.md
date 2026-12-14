@@ -9,7 +9,7 @@ Legend: **Implements** → PRD feature / user stories. Gherkin files are in `tes
 
 ### T-0 — Owner decisions & assets
 - Phase: 0 · Owner: Alpesh / Gayatri
-- Do: buy the domain (PRD Q1); confirm the CBA firm-name registration and active license (R-3); provide logo or approve a wordmark, headshot and approved credential/result claims; create Resend, Neon, Upstash, Cloudflare Turnstile and Vercel accounts; answer PRD Q2–Q4.
+- Do: buy the domain (PRD Q1); confirm the CBA firm-name registration and active license (R-3); provide logo or approve a wordmark, headshot and approved credential/result claims; create Resend, Neon and Vercel accounts (Upstash and Cloudflare Turnstile optional); answer PRD Q2–Q4.
 - Done when: values exist for every variable in `.env.example` and the PRD open questions are answered or explicitly deferred.
 
 ---
@@ -79,13 +79,13 @@ Legend: **Implements** → PRD feature / user stories. Gherkin files are in `tes
 ### T-10 — Availability API + booking API
 - Implements: FR-7 (US-7.1, US-7.2, US-7.3)
 - Depends on: T-9, T-9a
-- Do: `GET /api/availability` and `POST /api/bookings` per `spec/openapi.yaml` and the 03 §3 algorithm; shared Zod schemas in `lib/validation/booking.ts`; `lib/turnstile.ts`; `lib/rate-limit.ts`; token generation + SHA-256 hashing; P2002 → 409 SLOT_TAKEN; booked slots never expose PII.
+- Do: `GET /api/availability` and `POST /api/bookings` per `spec/openapi.yaml` and the 03 §3 algorithm; shared Zod schemas in `lib/validation/booking.ts`; `lib/bot-check.ts` + `lib/form-token.ts` + `GET /api/form-token` (Turnstile optional via `lib/turnstile.ts`); `lib/rate-limit.ts` (Upstash or the `RateLimitHit` table); token generation + SHA-256 hashing; P2002 → 409 SLOT_TAKEN; booked slots never expose PII.
 - Done when: the API-level scenarios in `consultation-booking.feature` pass, including "Concurrent requests for the same slot"; responses validate against the OpenAPI schemas (contract test).
 
 ### T-11 — Booking UI
 - Implements: FR-7 (US-7.1, US-7.2, US-7.3)
 - Depends on: T-10
-- Do: `/book` per 04 SCR-10: MonthCalendar (grid keyboard nav), SlotList (radiogroup; booked = gray `#E5E7EB`/`#4B5563`, strikethrough, "Booked" badge, `aria-disabled`), TimezoneSelect (defaults to the browser), BookingForm (react-hook-form + shared Zod, Turnstile, honeypot), `?service=` preselect, refetch on focus and every 60 s, 409 handling that keeps inputs, loading/empty/error states, `/book/confirmed` (SCR-11).
+- Do: `/book` per 04 SCR-10: MonthCalendar (grid keyboard nav), SlotList (radiogroup; booked = gray `#E5E7EB`/`#4B5563`, strikethrough, "Booked" badge, `aria-disabled`), TimezoneSelect (defaults to the browser), BookingForm (react-hook-form + shared Zod, form-timing token, honeypot, optional Turnstile), `?service=` preselect, refetch on focus and every 60 s, 409 handling that keeps inputs, loading/empty/error states, `/book/confirmed` (SCR-11).
 - Done when: `consultation-booking.feature` passes in full; axe finds no violations on `/book`.
 
 ### T-12 — Booking notifications + reminders

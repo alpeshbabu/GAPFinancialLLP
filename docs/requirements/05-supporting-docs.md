@@ -20,7 +20,7 @@ Release gate for Phase 1: all `@FR-1,2,3,4,6,7,8,9,11` Gherkin scenarios pass in
 | R-2 | Time-zone / DST bugs show wrong times to out-of-state clients | Med | High | Store UTC; pure slot engine with unit tests across the March/November DST transitions and for ET/CT/MT/AZ/HI zones; show Pacific alongside client time in emails |
 | R-3 | Advertising-rule non-compliance (firm name not registered with CBA, license status, "CPA" misuse, unapproved claims) | Med | High | Phase 0 owner check: active license + CBA firm registration/fictitious name; footer license statement; `approved` flag gates every claim; no guarantees language |
 | R-4 | Clients send sensitive tax data through forms/email | Med | High | Field-level warnings; no file uploads in R1; privacy policy; future secure portal (Phase 3) |
-| R-5 | Spam/bot bookings fill the calendar | Med | Med | Turnstile + honeypot + IP rate limit + per-email active-booking cap; admin can cancel quickly |
+| R-5 | Spam/bot bookings fill the calendar | Med | Med | Honeypot + signed form-timing token + Postgres-backed IP rate limit + per-email active-booking cap; Turnstile can be switched on by setting its keys; admin can cancel quickly |
 | R-6 | Confirmation emails land in spam | Med | Med | Verified Resend domain with SPF, DKIM, DMARC; plain-text part; consistent from-address; emailStatus tracking |
 | R-7 | Thin or generic content undermines the "advanced" positioning | Med | High | Detailed per-service template (02 §FR-2); copy drafted from the principal's real experience; principal review |
 | R-8 | Custom booking costs more to maintain than an off-the-shelf scheduler | Low | Med | Small, well-tested domain module; Google sync deferred; can swap to Cal.com later without changing marketing pages |
@@ -48,5 +48,5 @@ Release gate for Phase 1: all `@FR-1,2,3,4,6,7,8,9,11` Gherkin scenarios pass in
 | **CCPA/CPRA** | California consumer privacy laws governing personal-data collection and rights |
 | **Circular 230** | Treasury regulations governing practice before the IRS; the source of standard tax-advice disclaimers |
 | **SSG** | Static site generation: pages rendered to HTML at build time |
-| **Turnstile** | Cloudflare's privacy-friendly CAPTCHA alternative |
+| **Turnstile** | Cloudflare's privacy-friendly CAPTCHA alternative (optional in this project) |
 | **.ics** | iCalendar file that adds an event to any calendar app |

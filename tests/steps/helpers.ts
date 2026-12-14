@@ -1,6 +1,12 @@
 import type { APIRequestContext } from "@playwright/test";
 import { manageTokenFor, hashToken, generateBookingId } from "@/lib/booking/tokens";
+import { issueFormToken, type FormScope } from "@/lib/form-token";
 import { db } from "./fixtures";
+
+/** A valid form-timing token that is already old enough to pass the minimum-age check. */
+export function agedFormToken(scope: FormScope) {
+  return issueFormToken(scope, Date.now() - 10_000);
+}
 
 export function bookingBody(slotStart: Date, email = "pat@example.com", extra: Record<string, unknown> = {}) {
   return {
@@ -10,7 +16,7 @@ export function bookingBody(slotStart: Date, email = "pat@example.com", extra: R
     serviceInterest: "PAYROLL",
     clientTimezone: "America/New_York",
     consent: true,
-    turnstileToken: "test",
+    formToken: agedFormToken("booking"),
     ...extra,
   };
 }

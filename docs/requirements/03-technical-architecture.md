@@ -13,8 +13,8 @@ flowchart LR
   NX -->|SSG at build| MDX[(content/*.mdx)]
   NX -->|Prisma| DB[(Neon Postgres)]
   NX -->|send| RS[Resend email]
-  NX -->|verify| TS[Cloudflare Turnstile]
-  NX -->|rate limit| UP[(Upstash Redis)]
+  NX -.optional.-> TS[Cloudflare Turnstile]
+  NX -.optional.-> UP[(Upstash Redis)]
   CRON[Vercel Cron hourly] --> NX
   NX -.Phase 2.-> GC[Google Calendar API]
 ```
@@ -112,7 +112,8 @@ Full contract: [spec/openapi.yaml](spec/openapi.yaml). Every handler validates i
 | Method | Path | Purpose | Auth | Feature |
 |---|---|---|---|---|
 | GET | `/api/availability?from=YYYY-MM-DD&to=YYYY-MM-DD` | Slots with state `available`/`booked` (≤31 days) | public | FR-7 |
-| POST | `/api/bookings` | Create booking (Turnstile token required) → 201 / 409 SLOT_TAKEN / 422 | public | FR-7 |
+| GET | `/api/form-token?scope=booking\|inquiry` | Signed form-timing token for the spam check | public | FR-6, FR-7 |
+| POST | `/api/bookings` | Create booking (`formToken` required; Turnstile optional) → 201 / 409 SLOT_TAKEN / 422 | public | FR-7 |
 | GET | `/api/bookings/manage/{token}` | Booking summary for client | token | FR-10 |
 | POST | `/api/bookings/manage/{token}/cancel` | Client cancel | token | FR-10 |
 | POST | `/api/bookings/manage/{token}/reschedule` | Move to new slot | token | FR-10 |
@@ -129,7 +130,7 @@ Full contract: [spec/openapi.yaml](spec/openapi.yaml). Every handler validates i
 | GET | `/api/admin/google/connect` · `/api/admin/google/callback` | OAuth connect (Phase 2) | admin | FR-12 |
 
 ### Booking creation algorithm (POST /api/bookings)
-1. Rate limit (IP, 5/min) → 429. Verify Turnstile → 400 CAPTCHA_FAILED.
+1. Rate limit (IP, 5/min; Upstash, else the `RateLimitHit` table) → 429. Spam check: honeypot empty, `formToken` valid (signed, ≥ 3 s and ≤ 2 h old), Turnstile only when configured → else 400 CAPTCHA_FAILED.
 2. Zod-validate the body; `slotStart` must be an ISO UTC instant.
 3. Load settings, rules, blackouts; call `isSlotOffered(slotStart, …, now)` → else 422 SLOT_UNAVAILABLE.
 4. Count CONFIRMED future bookings for the email → ≥ max → 422 BOOKING_LIMIT.
@@ -159,8 +160,8 @@ Cancel = `UPDATE status=CANCELLED, activeSlotKey=NULL`. Reschedule = one interac
 | Service | Use | Integration point |
 |---|---|---|
 | Resend | Transactional email + admin magic links | `lib/email.ts`, `emails/*.tsx`; verified domain with SPF/DKIM/DMARC |
-| Cloudflare Turnstile | Bot protection on booking + contact | Client widget; server verify in `lib/turnstile.ts` |
-| Upstash Redis | Rate limiting (`@upstash/ratelimit`) | `lib/rate-limit.ts`; falls back to allow-with-log if Redis is down |
+| Cloudflare Turnstile (optional) | Extra bot protection when `TURNSTILE_SECRET_KEY` is set | Client widget; server verify in `lib/turnstile.ts`. Default spam checks are native: `lib/bot-check.ts` + `lib/form-token.ts` |
+| Upstash Redis (optional) | Rate limiting (`@upstash/ratelimit`) | `lib/rate-limit.ts`; without Upstash, a sliding window in the `RateLimitHit` table (hashed IPs); allow-with-log if the store is down |
 | Neon Postgres | Primary DB (Vercel Marketplace) | `DATABASE_URL` (pooled), `DIRECT_URL` (migrations) |
 | Vercel Analytics / Speed Insights | Cookieless analytics + custom events | `@vercel/analytics` `track()` |
 | Vercel Cron | Hourly reminders | `vercel.json` crons → `/api/cron/reminders` |

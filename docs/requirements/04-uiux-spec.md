@@ -78,7 +78,7 @@ Left: form (single column, labels above fields, helper text, privacy note: "Plea
   - *Center (5 cols):* month calendar. Prev/next month arrows (disabled beyond the horizon). Days with open slots: bold with a green dot. Days with none: muted, not focusable as "available". Today ringed.
   - *Right (3 cols):* "Tuesday, March 10" heading + vertical list of slot buttons (full width, 48px tall). **Available:** white, navy 1px border, time text; hover: green border; selected: green fill, white text, check icon. **Booked:** `#E5E7EB` fill, `#4B5563` text with strikethrough, small "Booked" badge, `cursor: not-allowed`, `aria-disabled="true"`, skipped by click handlers. Under the list: time-zone line "Eastern Time (New York) · Change" opening a searchable select. [Continue] enables once a slot is selected.
 - **Step 1, mobile:** calendar on top, slot list below in a 2-col grid; sticky bottom bar with selected time + [Continue].
-- **Step 2:** summary bar ("Tue, Mar 10 · 12:00–1:00 PM ET · Change") + form fields (02 §FR-7) + Turnstile + [Confirm booking]. The button shows a spinner and is disabled while submitting.
+- **Step 2:** summary bar ("Tue, Mar 10 · 12:00–1:00 PM ET · Change") + form fields (02 §FR-7) + Turnstile widget (only when configured) + [Confirm booking]. The button shows a spinner and is disabled while submitting.
 - **States:** loading (skeleton calendar + 6 skeleton slots); empty day ("No times available this day — try another date"); no availability in the whole horizon ("No openings in the next 30 days. Contact us →"); slot-taken error (toast + inline banner, slots refresh, the taken slot turns gray, inputs kept); network error (retry button).
 
 ### SCR-11 Booking confirmed

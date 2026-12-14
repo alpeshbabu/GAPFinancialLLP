@@ -161,7 +161,7 @@ Then I see a disclaimer box and a card linking to /services/tax-planning-prepara
 
 ## FR-6 Contact / inquiry form
 
-**Description.** `/contact` has firm contact info (email, phone, service area "Nationwide, remote"), a form, and a nudge to book directly. Fields: name*, email*, phone, company, service interest (select: 6 services + "Other"), message* (20–2000 chars), consent checkbox* ("I agree to be contacted; I will not include SSNs or account numbers"). Turnstile + honeypot. On submit: save `Inquiry`, email the firm, show a success state.
+**Description.** `/contact` has firm contact info (email, phone, service area "Nationwide, remote"), a form, and a nudge to book directly. Fields: name*, email*, phone, company, service interest (select: 6 services + "Other"), message* (20–2000 chars), consent checkbox* ("I agree to be contacted; I will not include SSNs or account numbers"). Spam checks: honeypot + signed form-timing token (Turnstile optional, NFR-5). On submit: save `Inquiry`, email the firm, show a success state.
 
 **US-6.1** — As a visitor, I want to send the firm a question, so that I can get help when I'm not ready to book.
 ```
@@ -203,7 +203,7 @@ Then the API responds 201 but no Inquiry is stored and no email is sent
 
 A time-zone selector defaults to the browser zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), e.g. "Times shown in Eastern Time (New York) · change".
 
-**Step 2 — Your details.** Name*, email*, phone, company, service interest* (preselected from `?service=`), optional annual revenue band and entity type, "What would you like to discuss?" (≤1000 chars), consent*, Turnstile. Submit → `POST /api/bookings`.
+**Step 2 — Your details.** Name*, email*, phone, company, service interest* (preselected from `?service=`), optional annual revenue band and entity type, "What would you like to discuss?" (≤1000 chars), consent*, spam check (form-timing token; Turnstile optional). Submit → `POST /api/bookings`.
 
 **Slot generation (server).** For each date in [now + minNotice, now + horizon]: take the AvailabilityRule windows for that weekday (firm time zone), cut them into 60-minute slots aligned to the hour, remove slots overlapping a BlackoutPeriod (or, Phase 2, Google busy time), then mark a slot `booked` if a CONFIRMED booking has the same `slotStart`.
 
@@ -475,7 +475,7 @@ Then slots are computed from DB rules only, the booking still succeeds, and the 
 
 ## Key User Flows
 
-**Flow A — Service page → booking (primary).** Home (SCR-1) → service card → Service detail (SCR-3) → "Book a consultation about X" → Book (SCR-10) with service preselected → pick date → pick slot → details → submit → Confirmation (SCR-11) → confirmation email. *Branches:* slot taken (409 → refresh, keep inputs); booking limit (422 → manage link); validation errors inline; Turnstile failure → retry prompt.
+**Flow A — Service page → booking (primary).** Home (SCR-1) → service card → Service detail (SCR-3) → "Book a consultation about X" → Book (SCR-10) with service preselected → pick date → pick slot → details → submit → Confirmation (SCR-11) → confirmation email. *Branches:* slot taken (409 → refresh, keep inputs); booking limit (422 → manage link); validation errors inline; spam-check failure → retry prompt.
 
 **Flow B — Contact inquiry.** Any page → Contact (SCR-9) → submit → success state → firm email → admin marks Responded in Inquiries (SCR-14 inquiries tab).
 

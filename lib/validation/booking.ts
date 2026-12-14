@@ -41,6 +41,9 @@ export type BookingDetails = z.input<typeof bookingDetailsSchema>;
 export const bookingCreateSchema = bookingDetailsSchema.extend({
   slotStart: slotStartField,
   clientTimezone: timeZoneField,
+  /** Signed form-timing token from GET /api/form-token (lib/form-token.ts). */
+  formToken: z.string().max(256).optional().default(""),
+  /** Only checked when Turnstile is configured. */
   turnstileToken: z.string().max(4096).optional().default(""),
 });
 export type BookingCreate = z.output<typeof bookingCreateSchema>;

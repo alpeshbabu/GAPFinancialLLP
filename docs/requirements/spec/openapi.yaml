@@ -47,7 +47,7 @@ components:
 
   responses:
     BadRequest:
-      description: Validation failed or captcha failed
+      description: Validation failed or spam check failed (CAPTCHA_FAILED)
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     Unauthorized:
       description: Not signed in / bad secret
@@ -122,7 +122,7 @@ components:
 
     BookingCreate:
       type: object
-      required: [slotStart, name, email, serviceInterest, clientTimezone, consent, turnstileToken]
+      required: [slotStart, name, email, serviceInterest, clientTimezone, consent, formToken]
       properties:
         slotStart: { type: string, format: date-time }
         name: { type: string, minLength: 2, maxLength: 120 }
@@ -135,7 +135,8 @@ components:
         message: { type: string, maxLength: 1000 }
         clientTimezone: { type: string, example: America/New_York }
         consent: { type: boolean, const: true }
-        turnstileToken: { type: string }
+        formToken: { type: string, description: 'Signed form-timing token from GET /api/form-token' }
+        turnstileToken: { type: string, description: 'Only checked when Turnstile is configured' }
         website: { type: string, description: 'Honeypot — must be empty' }
 
     BookingCreated:
@@ -231,7 +232,7 @@ components:
 
     InquiryCreate:
       type: object
-      required: [name, email, serviceInterest, message, consent, turnstileToken]
+      required: [name, email, serviceInterest, message, consent, formToken]
       properties:
         name: { type: string, minLength: 2, maxLength: 120 }
         email: { type: string, format: email }
@@ -240,7 +241,8 @@ components:
         serviceInterest: { $ref: '#/components/schemas/ServiceSlug' }
         message: { type: string, minLength: 20, maxLength: 2000 }
         consent: { type: boolean, const: true }
-        turnstileToken: { type: string }
+        formToken: { type: string, description: 'Signed form-timing token from GET /api/form-token' }
+        turnstileToken: { type: string, description: 'Only checked when Turnstile is configured' }
         website: { type: string, description: 'Honeypot — must be empty' }
 
     Inquiry:
@@ -272,6 +274,21 @@ paths:
           headers:
             Cache-Control: { schema: { type: string, example: no-store } }
           content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/form-token:
+    get:
+      tags: [Bookings, Inquiries]
+      summary: Issue a signed form-timing token (native spam check, NFR-5)
+      description: Forms fetch one on load and send it back as `formToken`. Rejected on submit if younger than 3 s or older than 2 h.
+      parameters:
+        - { name: scope, in: query, required: true, schema: { type: string, enum: [booking, inquiry] } }
+      responses:
+        '200':
+          description: Token issued
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /api/bookings:

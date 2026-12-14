@@ -18,5 +18,8 @@ export const inquiryFormSchema = z.object({
 export type InquiryForm = z.input<typeof inquiryFormSchema>;
 
 export const inquiryCreateSchema = inquiryFormSchema.extend({
+  /** Signed form-timing token from GET /api/form-token (lib/form-token.ts). */
+  formToken: z.string().max(256).optional().default(""),
+  /** Only checked when Turnstile is configured. */
   turnstileToken: z.string().max(4096).optional().default(""),
 });

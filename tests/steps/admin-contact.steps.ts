@@ -3,7 +3,7 @@ import { addDays, formatLocalDate } from "@/lib/booking/tz";
 import { db, Given, nextWeekday, outbox, pacific, signInWithPassword, Then, When, WEEKDAYS } from "./fixtures";
 import { setUserPassword } from "@/lib/passwords";
 import { E2E } from "../../playwright.config";
-import { availability, insertBooking } from "./helpers";
+import { agedFormToken, availability, insertBooking } from "./helpers";
 
 const ADMIN = "owner@example.com";
 
@@ -61,7 +61,7 @@ Given("my IP has submitted {int} inquiries in the last minute", async ({ request
   for (let i = 0; i < n; i++) {
     const res = await request.post("/api/inquiries", {
       headers: { "x-forwarded-for": world.ip },
-      data: { name: "Burst", email: `burst${i}@example.com`, serviceInterest: "OTHER", message: "x".repeat(25), consent: true, turnstileToken: "t" },
+      data: { name: "Burst", email: `burst${i}@example.com`, serviceInterest: "OTHER", message: "x".repeat(25), consent: true, formToken: agedFormToken("inquiry") },
     });
     expect(res.status()).toBe(201);
   }
@@ -81,6 +81,10 @@ Given("the honeypot field is filled", async ({ world }) => {
   world.vars.honeypot = "https://spam.example";
 });
 
+Given("the spam-check token is forged", async ({ world }) => {
+  world.vars.formToken = "inquiry.0.forged-signature";
+});
+
 When("the inquiry is submitted", async ({ request, world }) => {
   const res = await request.post("/api/inquiries", {
     headers: { "x-forwarded-for": world.ip },
@@ -90,7 +94,7 @@ When("the inquiry is submitted", async ({ request, world }) => {
       serviceInterest: "OTHER",
       message: "Buy cheap things now please click",
       consent: true,
-      turnstileToken: "t",
+      formToken: (world.vars.formToken as string | undefined) ?? agedFormToken("inquiry"),
       website: world.vars.honeypot,
     },
   });

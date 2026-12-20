@@ -31,11 +31,11 @@ export function SiteHeader({ clientPortalUrl }: { clientPortalUrl?: string | nul
         </nav>
         <div className="flex items-center gap-2">
           {clientPortalUrl && (
-            <a href={clientPortalUrl} className="hidden rounded-md px-3 py-2 text-[15px] text-ink hover:text-green lg:inline-flex" data-testid="client-login">
+            <a href={clientPortalUrl} className="hidden rounded-md px-3 py-2 font-display text-[15px] text-ink hover:text-green lg:inline-flex" data-testid="client-login">
               Client login
             </a>
           )}
-          <Link href="/book" className={buttonVariants({ className: "hidden lg:inline-flex" })}>
+          <Link href="/book" className={buttonVariants({ className: "hidden font-display lg:inline-flex" })}>
             {cta.header}
           </Link>
           <MobileMenu services={serviceLinks} industries={industryLinks} nav={mainNav} ctaLabel={cta.header} clientPortalUrl={clientPortalUrl} />

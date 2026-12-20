@@ -8,7 +8,7 @@ export function Faq({ items }: { items: { q: string; a: string }[] }) {
       {items.map((f, i) => (
         <Accordion.Item key={f.q} value={`q${i}`}>
           <Accordion.Header asChild>
-            <h3 className="font-sans">
+            <h3 className="font-display">
               <Accordion.Trigger className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-[16px] font-medium text-ink hover:text-green">
                 {f.q}
                 <ChevronDown className="size-5 shrink-0 text-slate transition-transform group-data-[state=open]:rotate-180" aria-hidden />

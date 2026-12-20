@@ -50,7 +50,7 @@ export function SiteFooter({ settings }: { settings: PublicSiteSettings }) {
 function FooterList({ title, links, label }: { title: string; links: { label: string; href: string }[]; label?: string }) {
   return (
     <nav aria-label={label ?? title}>
-      <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.16em] text-brass">{title}</h3>
+      <h3 className="font-display text-xs font-semibold uppercase tracking-[0.16em] text-brass">{title}</h3>
       <ul className="mt-4 space-y-2.5 text-sm">
         {links.map((l) => (
           <li key={l.href}>

@@ -35,7 +35,7 @@ export function SiteSettingsForm({ initial, defaults }: { initial: SiteSettingsV
   return (
     <form onSubmit={submit} noValidate className="space-y-8" aria-label="Site settings">
       <fieldset className="space-y-4 rounded-[12px] border border-line bg-white p-5">
-        <legend className="px-1 font-sans text-base font-semibold text-ink">Contact details</legend>
+        <legend className="px-1 font-display text-base font-semibold text-ink">Contact details</legend>
         <p className="text-sm text-slate">Shown in the footer, on the contact page and to search engines. Leave blank to use the default.</p>
         <div className="grid gap-4 md:grid-cols-3">
           <Field id="s-phone" label="Phone" error={errors.phone}>
@@ -51,7 +51,7 @@ export function SiteSettingsForm({ initial, defaults }: { initial: SiteSettingsV
       </fieldset>
 
       <fieldset className="space-y-4 rounded-[12px] border border-line bg-white p-5">
-        <legend className="px-1 font-sans text-base font-semibold text-ink">Announcement banner</legend>
+        <legend className="px-1 font-display text-base font-semibold text-ink">Announcement banner</legend>
         <p className="text-sm text-slate">A one-line notice at the top of every page, e.g. holiday closures or tax-deadline reminders.</p>
         <Field id="s-ann" label="Message" error={errors.announcement} help={`${v.announcement.length}/200`}>
           <Input id="s-ann" maxLength={200} value={v.announcement} onChange={(e) => set("announcement", e.target.value)} aria-invalid={!!errors.announcement} />
@@ -63,7 +63,7 @@ export function SiteSettingsForm({ initial, defaults }: { initial: SiteSettingsV
       </fieldset>
 
       <fieldset className="space-y-4 rounded-[12px] border border-line bg-white p-5">
-        <legend className="px-1 font-sans text-base font-semibold text-ink">Client portal</legend>
+        <legend className="px-1 font-display text-base font-semibold text-ink">Client portal</legend>
         <p className="text-sm text-slate">
           The sign-in page of your document portal (TaxDome, SmartVault, ShareFile…). When set, a “Client login” link appears in the site header.
         </p>

@@ -93,7 +93,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
             <div className="mt-6 grid gap-8 md:grid-cols-2">
               {s.included.map((g) => (
                 <div key={g.group}>
-                  <h3 className="font-sans text-sm font-semibold uppercase tracking-[0.14em] text-brass-deep">{g.group}</h3>
+                  <h3 className="font-display text-sm font-semibold uppercase tracking-[0.14em] text-brass-deep">{g.group}</h3>
                   <CheckList className="mt-4" items={g.items} />
                 </div>
               ))}

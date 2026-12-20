@@ -47,7 +47,7 @@ export default async function AdminInsightsPage() {
       )}
       {files.length > 0 && (
         <section aria-labelledby="file-articles">
-          <h2 id="file-articles" className="font-sans text-base font-semibold text-ink">
+          <h2 id="file-articles" className="font-display text-base font-semibold text-ink">
             Articles managed in code
           </h2>
           <p className="mt-1 text-sm text-slate">These live in the website&apos;s files (content/insights). Ask your developer to change or publish them.</p>

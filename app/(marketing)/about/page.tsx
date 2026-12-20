@@ -84,7 +84,7 @@ export default function AboutPage() {
               {highlights.map((h) => (
                 <div key={h.id} className="rounded-[12px] border border-line p-6">
                   <dt className="text-sm text-slate">{h.label}</dt>
-                  <dd className="tabular mt-2 font-serif text-3xl text-brass-deep">{h.value}</dd>
+                  <dd className="tabular mt-2 font-display text-3xl text-brass-deep">{h.value}</dd>
                   {h.detail && <dd className="mt-1 text-sm text-slate">{h.detail}</dd>}
                 </div>
               ))}
@@ -114,7 +114,7 @@ export default function AboutPage() {
             <ol className="mt-8 space-y-6">
               {about.engagement.map((s, i) => (
                 <li key={s.title} className="flex gap-5">
-                  <span className="tabular flex size-10 shrink-0 items-center justify-center rounded-full bg-ink font-serif text-white">{i + 1}</span>
+                  <span className="tabular flex size-10 shrink-0 items-center justify-center rounded-full bg-ink font-display text-white">{i + 1}</span>
                   <div>
                     <h3 className="text-lg">{s.title}</h3>
                     <p className="mt-1 text-[15px] leading-relaxed text-slate">{s.body}</p>

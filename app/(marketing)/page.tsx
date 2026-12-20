@@ -26,7 +26,7 @@ export default async function HomePage() {
         <div className="container-content grid items-center gap-12 py-14 md:py-20 lg:grid-cols-12 lg:py-24">
           <div className="lg:col-span-7">
             <p className="text-sm font-medium text-ink">
-              <span className="font-serif text-base font-semibold text-green">{firm.name}</span>
+              <span className="font-display text-base font-semibold text-green">{firm.name}</span>
               <span className="mx-2 text-brass" aria-hidden>
                 ·
               </span>
@@ -57,14 +57,14 @@ export default async function HomePage() {
             {credentialChips.slice(0, 1).map((c) => (
               <div key={c.id}>
                 <dt className="sr-only">Credential</dt>
-                <dd className="tabular font-serif text-2xl text-brass-deep md:text-3xl">CPA</dd>
+                <dd className="tabular font-display text-2xl text-brass-deep md:text-3xl">CPA</dd>
                 <dd className="mt-1 text-sm text-slate">{c.detail}</dd>
               </div>
             ))}
             {stats.map((s) => (
               <div key={s.id}>
                 <dt className="sr-only">{s.label}</dt>
-                <dd className="tabular font-serif text-2xl text-brass-deep md:text-3xl">{s.value}</dd>
+                <dd className="tabular font-display text-2xl text-brass-deep md:text-3xl">{s.value}</dd>
                 <dd className="mt-1 text-sm text-slate">{s.label}</dd>
               </div>
             ))}
@@ -135,7 +135,7 @@ export default async function HomePage() {
           <ol className="mt-12 grid gap-8 md:grid-cols-4">
             {home.process.steps.map((s, i) => (
               <li key={s.title} className="relative border-l-2 border-brass/60 pl-5 md:border-l-0 md:border-t-2 md:pl-0 md:pt-6">
-                <span className="tabular font-serif text-3xl text-brass-deep">{String(i + 1).padStart(2, "0")}</span>
+                <span className="tabular font-display text-3xl text-brass-deep">{String(i + 1).padStart(2, "0")}</span>
                 <h3 className="mt-2 text-xl text-ink">{s.title}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-slate">{s.body}</p>
               </li>

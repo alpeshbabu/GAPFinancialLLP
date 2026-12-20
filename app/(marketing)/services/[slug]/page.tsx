@@ -113,7 +113,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
             <ol className="mt-6 space-y-4">
               {s.process.map((p, i) => (
                 <li key={p.title} className="flex gap-5 rounded-[12px] border border-line p-5">
-                  <span className="tabular flex size-10 shrink-0 items-center justify-center rounded-full bg-ink font-serif text-white">{i + 1}</span>
+                  <span className="tabular flex size-10 shrink-0 items-center justify-center rounded-full bg-ink font-display text-white">{i + 1}</span>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-lg">{p.title}</h3>

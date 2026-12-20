@@ -130,7 +130,7 @@ export function SlotPicker({
         counts={counts}
       />
       <div>
-        <h3 id="day-heading" className="font-serif text-lg" data-testid="day-heading">
+        <h3 id="day-heading" className="font-display text-lg" data-testid="day-heading">
           {day ? dayHeading(day) : "Choose a date"}
         </h3>
         <div className="mt-3">

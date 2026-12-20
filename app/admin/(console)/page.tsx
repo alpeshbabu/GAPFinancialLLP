@@ -72,7 +72,7 @@ export default async function AdminOverviewPage() {
                 {label}
                 <Icon className="size-4" aria-hidden />
               </div>
-              <p className="mt-3 font-serif text-4xl text-ink">{value}</p>
+              <p className="mt-3 font-display text-4xl text-ink">{value}</p>
             </Link>
           </li>
         ))}

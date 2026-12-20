@@ -33,7 +33,7 @@ export function MobileMenu({
       <Dialog.Portal>
         <Dialog.Content className="fixed inset-0 z-50 overflow-y-auto bg-white" aria-describedby={undefined}>
           <div className="container-content flex h-16 items-center justify-between">
-            <Dialog.Title className="font-serif text-xl">Menu</Dialog.Title>
+            <Dialog.Title className="font-display text-xl">Menu</Dialog.Title>
             <Dialog.Close className="inline-flex size-11 items-center justify-center rounded-md hover:bg-sand" aria-label="Close menu">
               <X className="size-6" aria-hidden />
             </Dialog.Close>

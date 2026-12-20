@@ -17,7 +17,7 @@ export function HeroIllustration() {
           ].map(([k, v]) => (
             <div key={k} className="rounded-lg bg-sand p-3">
               <div className="text-[11px] text-slate">{k}</div>
-              <div className="tabular mt-1 font-serif text-lg text-ink">{v}</div>
+              <div className="tabular mt-1 font-display text-lg text-ink">{v}</div>
             </div>
           ))}
         </div>

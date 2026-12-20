@@ -5,7 +5,7 @@
 **Direction:** ultra-modern, warm advisory. It should feel like a premium private advisory firm, not a tax-prep storefront. Calm, confident, precise.
 
 - **Palette (proposal):** Ink navy `#0F1E33` (primary text/surfaces), Ledger green `#1F5F4A` (primary accent, CTAs), Warm sand `#F5EFE6` (section backgrounds), Brass `#B08A4E` (decorative rules and icons only; use deep brass `#7A5C2E` when brass is used for text or numerals), Slate `#5B6675` (secondary text), White. Booked-slot gray: `#E5E7EB` fill / `#4B5563` text. All text pairs ≥ 4.5:1 contrast.
-- **Type:** headings in an editorial serif (e.g. *Fraunces* or *Newsreader*); body/UI in a geometric sans (*Inter* or *Geist*). Tabular numerals for all figures and times.
+- **Type:** primary typeface *Outfit* for titles, headers and menus; secondary typeface *Raleway* for paragraphs and body copy. Tabular numerals for all figures and times.
 - **Layout:** 12-col grid, max content width 1200px, generous whitespace (section padding 96px desktop / 64px mobile), 8px spacing scale, 12px radius cards, hairline brass dividers.
 - **Motion:** subtle. 150–250 ms fades/translate on scroll reveal and hover; respects `prefers-reduced-motion`.
 - **Imagery:** restrained. Abstract ledger/grid line illustrations, a principal portrait, no generic stock "handshake" photos.

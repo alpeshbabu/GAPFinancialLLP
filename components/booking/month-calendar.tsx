@@ -119,7 +119,7 @@ export function MonthCalendar({
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h2 id="cal-month" className="font-serif text-xl" aria-live="polite">
+        <h2 id="cal-month" className="font-display text-xl" aria-live="polite">
           {monthLabel}
         </h2>
         <div className="flex gap-1">

@@ -28,7 +28,7 @@ export function DialogContent({
           className,
         )}
       >
-        <D.Title className="font-serif text-xl">{title}</D.Title>
+        <D.Title className="font-display text-xl">{title}</D.Title>
         {description ? (
           <D.Description className="mt-1 text-sm text-slate">{description}</D.Description>
         ) : (
@@ -49,7 +49,7 @@ export function SheetContent({ title, children }: { title: string; children: Rea
     <D.Portal>
       <D.Overlay className="fixed inset-0 z-50 bg-ink/40" />
       <D.Content className="fixed inset-y-0 right-0 z-50 w-full max-w-md overflow-y-auto bg-white p-6 shadow-xl">
-        <D.Title className="font-serif text-xl">{title}</D.Title>
+        <D.Title className="font-display text-xl">{title}</D.Title>
         <D.Description className="sr-only">{title} details</D.Description>
         <div className="mt-4">{children}</div>
         <D.Close className="absolute right-3 top-3 rounded-md p-2 text-slate hover:bg-sand" aria-label="Close">

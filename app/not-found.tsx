@@ -27,7 +27,7 @@ export default async function NotFound() {
               <li key={href}>
                 <Link href={href} className="group flex h-full flex-col rounded-[12px] border border-line bg-white p-6 hover:shadow-md">
                   <Icon className="size-6 text-green" aria-hidden />
-                  <span className="mt-4 font-serif text-xl text-ink">{label}</span>
+                  <span className="mt-4 font-display text-xl text-ink">{label}</span>
                   <span className="mt-1 text-[15px] text-slate">{body}</span>
                   <ArrowRight className="mt-4 size-4 text-green transition-transform group-hover:translate-x-0.5" aria-hidden />
                 </Link>

@@ -86,7 +86,7 @@ export default async function IndustryPage({ params }: PageProps<"/industries/[s
           <dl className="mt-6 grid gap-6 md:grid-cols-2">
             {ind.kpis.map((k) => (
               <div key={k.name} className="border-t border-brass/60 pt-4">
-                <dt className="font-serif text-lg text-ink">{k.name}</dt>
+                <dt className="font-display text-lg text-ink">{k.name}</dt>
                 <dd className="mt-1.5 text-[15px] leading-relaxed text-slate">{k.body}</dd>
               </div>
             ))}

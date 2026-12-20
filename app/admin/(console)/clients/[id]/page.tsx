@@ -162,15 +162,15 @@ export default async function ClientDetailPage({ params }: PageProps<"/admin/cli
             <dl className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <dt className="text-slate">Consultations</dt>
-                <dd className="mt-1 font-serif text-2xl">{bookings.length}</dd>
+                <dd className="mt-1 font-display text-2xl">{bookings.length}</dd>
               </div>
               <div>
                 <dt className="text-slate">Inquiries</dt>
-                <dd className="mt-1 font-serif text-2xl">{inquiries.length}</dd>
+                <dd className="mt-1 font-display text-2xl">{inquiries.length}</dd>
               </div>
               <div>
                 <dt className="text-slate">Logged activity</dt>
-                <dd className="mt-1 font-serif text-2xl">{client.activities.length}</dd>
+                <dd className="mt-1 font-display text-2xl">{client.activities.length}</dd>
               </div>
               <div>
                 <dt className="text-slate">Client since</dt>

@@ -180,7 +180,7 @@ export function BookingFlow({
           <div className="flex items-center gap-4">
             <Image src={advisor.photo} alt="" width={56} height={70} className="h-14 w-14 rounded-full border border-line object-cover object-top" unoptimized={advisor.photo.endsWith(".svg")} />
             <div>
-              <p className="font-serif text-lg leading-tight">{advisor.name}</p>
+              <p className="font-display text-lg leading-tight">{advisor.name}</p>
               <p className="text-sm text-slate">{advisor.role}</p>
             </div>
           </div>
@@ -273,7 +273,7 @@ export function BookingFlow({
           </section>
         {step === 2 && (
           <section aria-labelledby="step2-h" className="mt-6">
-            <h2 id="step2-h" ref={step2Heading} tabIndex={-1} className="font-serif text-2xl outline-none">
+            <h2 id="step2-h" ref={step2Heading} tabIndex={-1} className="font-display text-2xl outline-none">
               Your details
             </h2>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sand px-4 py-3 text-[15px]" data-testid="selected-summary">
